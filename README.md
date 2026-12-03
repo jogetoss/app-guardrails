@@ -35,6 +35,29 @@ the canvas.
 | `security.noescape` | error / warning | `?noescape` on a hash variable |
 | `security.plainHttp` | warning | `http://` in a plugin that connects somewhere (not localhost) |
 | `security.scriptRisk` | error / warning | `Runtime.exec` or `ProcessBuilder`, `eval` of request input, SQL joined to a request parameter, a bare `#requestParam#` in BeanShell |
+| `common.beanshellUnclosedConnection` | warning | A Connection, Statement or ResultSet in a BeanShell script that is not closed in a `finally` block (or a try-with-resources). Says whether it leaks the connection or only the statement or result set |
+| `common.beanshellLongRunning` | warning | BeanShell code that tends to run long: `Thread.sleep`, a loop with no end, a loop of a million or more, a database or HTTP call inside a loop, an HTTP call with no timeout. The browser cannot time a script, so it reports these causes |
+| `common.beanshellTooLong` | warning | A BeanShell script with more than 100 lines of code (comments and blank lines not counted) |
+
+| `common.tooManyBeanshell` | warning | More than 10 BeanShell scripts in one form, list, UI or package. Reported once, with the count |
+
+The BeanShell rules apply to a script property (`script`, or a name ending in `Script`) of a plugin whose class name contains "BeanShell", as the App Composer's own BeanShell overview decides; JavaScript properties of other plugins are not checked by them. They read the script text by pattern, ignoring comments and text in quotes, and say the line they found it on. They are guesses to check, not proof.
+
+### App Composer (whole app)
+
+The Problems button also appears on the App Composer page. It warns when the app is large, using the app's own lists and
+the App Composer's overview scan (the same one the page already requests; the server keeps it until the app changes).
+Warnings only: a big app is allowed, it just costs more to build, load and look after.
+
+| Rule | Warns above | What it finds |
+|---|---|---|
+| `app.tooManyForms` | 100 | Forms in the app |
+| `app.tooManyLists` | 100 | Lists in the app |
+| `app.tooManyUserviews` | 20 | UIs in the app |
+| `app.tooManyBeanshell` | 50 | BeanShell scripts and `#beanshell.…#` uses in the app. Needs the overview scan (Enterprise); without it this rule stays quiet |
+
+Change a limit with `BuilderProblems.configure({app: {maxForms: 100, maxLists: 100, maxUserviews: 20, maxBeanshell: 50}})`
+(a limit of 0 flags any). These rows name no element, so they are not clickable.
 
 ### Form Builder
 
@@ -114,12 +137,13 @@ loads with the builder.
 ### Not covered yet
 
 Forms that share a table, a changed field ID on a form that already has data, the API, Code, AI Agent, Email Template and
-Theme builders (no Problems button there yet), and server-side "Check app".
+Theme builders (no Problems button there yet). A server-side "Check app" is not needed for the BeanShell count, which reads the App Composer's own scan.
 
 ## Settings
 
 The thresholds are in `BuilderProblems.defaults` (`problems-engine.js`) and in the rule files, and can be overridden
 with `BuilderProblems.configure({form: {columnCountWarn: 80, columnCountError: 150}})`.
+The BeanShell limits are `BuilderProblems.configure({beanshell: {maxLines: 100, loopCountLimit: 1000000, maxScripts: 10}})`.
 
 ## Development
 

@@ -4,8 +4,8 @@ const test = require("node:test");
 const assert = require("node:assert");
 const dir = "../../main/resources/resources/js/";
 const Engine = require(dir + "problems-engine.js");
-["problems-common-rules", "problems-security-rules", "problems-form-rules", "problems-form-extra-rules",
-    "problems-datalist-rules", "problems-userview-rules", "problems-process-rules"].forEach((f) => require(dir + f + ".js"));
+["problems-common-rules", "problems-security-rules", "problems-beanshell-rules", "problems-form-rules", "problems-form-extra-rules",
+    "problems-datalist-rules", "problems-userview-rules", "problems-process-rules", "problems-app-rules"].forEach((f) => require(dir + f + ".js"));
 
 const palette = {"org.joget.apps.form.lib.TextField": {label: "Text Field", propertyOptions: [{properties: [{name: "id", label: "ID", required: "true"}]}]}};
 const ctx = {palette: palette, lookup: {forms: {leave: true}, datalists: {}, userviews: {}, processes: null}};

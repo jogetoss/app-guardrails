@@ -701,5 +701,8 @@
         }, options);
     });
 
+    // the scan loop and script helpers, for the other all-builder rule files (problems-beanshell-rules.js)
+    Engine.shared = Object.assign(Engine.shared || {}, {scan: scan, isScriptKey: isScriptKey, ownerName: ownerName});
+
     return Engine;
 }));

@@ -10,11 +10,12 @@ if (typeof BuilderProblemsUI !== "undefined" && BuilderProblemsUI && typeof Buil
     BuilderProblemsUI.remove();
 }
 var BuilderProblemsUI = {
-    TYPES: ["form", "datalist", "userview", "process"],
-    WHOLE: {form: "Form", datalist: "List", userview: "UI", process: "Package"},
+    TYPES: ["form", "datalist", "userview", "process", "app"],
+    WHOLE: {form: "Form", datalist: "List", userview: "UI", process: "Package", app: "App"},
     builder: "form",
     list: [],
     lookup: null,
+    overview: null,
     timer: null,
 
     init: function (type) {
@@ -23,6 +24,12 @@ var BuilderProblemsUI = {
         self.hook();
         self.ensureButton();
         self.loadLookup();
+        // the App Composer page asks for the same scan; let it go first, so two first scans do not run together
+        if (self.builder === "app") {
+            setTimeout(function () {
+                BuilderProblemsUI.loadOverview(true);
+            }, 2500);
+        }
         // the Process Builder switches process by changing the URL hash, which neither updates nor loads the definition
         $(window).off("hashchange.bp").on("hashchange.bp", function () {
             BuilderProblemsUI.schedule();
@@ -119,6 +126,51 @@ var BuilderProblemsUI = {
         });
     },
 
+    /* the App Composer's own scan of the whole app (the page asks for the same one, and the server keeps it until the app
+       changes): used only on the App Composer page, to count the BeanShell scripts. No scan available (an edition
+       without the overview tools) leaves the count unknown and that rule quiet. */
+    loadOverview: function (retry) {
+        var self = BuilderProblemsUI;
+        if (self.builder !== "app" || !CustomBuilder.appId) {
+            return;
+        }
+        var url = CustomBuilder.contextPath + "/web/json/console/app/" + CustomBuilder.appId + "/" + CustomBuilder.appVersion + "/builders/overview";
+        $.ajax({url: url, dataType: "json", cache: false}).done(function (items) {
+            var n = 0, seen = false;
+            Object.keys(items || {}).forEach(function (k) {
+                ((items[k] && items[k].data) || []).forEach(function (d) {
+                    if (d && /BeanShellOverviewTool$/.test(d.tool || "")) {
+                        n++;
+                        seen = true;
+                    }
+                });
+            });
+            // an answer with items but no BeanShell entry is a count of 0; no answer is unknown (null)
+            self.overview = {beanshell: seen || Object.keys(items || {}).length > 0 ? n : null};
+            self.schedule();
+        }).fail(function () {
+            self.overview = null;
+            // the first scan of a big app can fail while the page's own request is writing it: once more later
+            if (retry) {
+                setTimeout(function () {
+                    if (BuilderProblemsUI === self) {
+                        self.loadOverview(false);
+                    }
+                }, 5000);
+            }
+            self.schedule();
+        });
+    },
+
+    /* what the whole-app rules read */
+    appData: function () {
+        var self = BuilderProblemsUI, count = function (o) {
+            return o ? Object.keys(o).length : null;
+        };
+        return {forms: count(self.lookup && self.lookup.forms), datalists: count(self.lookup && self.lookup.datalists),
+            userviews: count(self.lookup && self.lookup.userviews), beanshell: self.overview ? self.overview.beanshell : null};
+    },
+
     remove: function () {
         var self = BuilderProblemsUI;
         clearTimeout(self.timer);
@@ -140,6 +192,9 @@ var BuilderProblemsUI = {
 
     /* a definition is loaded once it has content; the builder starts with {} */
     loaded: function () {
+        if (BuilderProblemsUI.builder === "app") {
+            return !!BuilderProblemsUI.lookup;
+        }
         var d = CustomBuilder.data;
         return !!d && typeof d === "object" && Object.keys(d).length > 0;
     },
@@ -151,7 +206,7 @@ var BuilderProblemsUI = {
 
     compute: function () {
         var self = BuilderProblemsUI;
-        self.list = self.loaded() ? BuilderProblems.check(self.builder, CustomBuilder.data, null, self.context()) : [];
+        self.list = self.loaded() ? BuilderProblems.check(self.builder, self.builder === "app" ? self.appData() : CustomBuilder.data, null, self.context()) : [];
         return self.list;
     },
 
@@ -277,6 +332,7 @@ var BuilderProblemsUI = {
             return;
         }
         self.loadLookup();
+        self.loadOverview(false);
         $("body").append('<div id="bp-panel" role="dialog" aria-label="Problems"></div>');
         self.compute();
         self.draw();
