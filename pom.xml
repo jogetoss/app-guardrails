@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <groupId>org.joget.marketplace.problems</groupId>
-    <artifactId>builder-problems</artifactId>
+    <groupId>org.joget.marketplace.guardrails</groupId>
+    <artifactId>app-guardrails</artifactId>
     <packaging>bundle</packaging>
     <version>8.2-SNAPSHOT</version>
-    <name>builder-problems</name>
+    <name>app-guardrails</name>
     <url>http://www.joget.org</url>
     <build>
         <plugins>
@@ -47,7 +47,7 @@
                         <!-- Change package and plugin class here -->
                         <Export-Package></Export-Package>
                         <Private-Package>{local-packages}</Private-Package>
-                        <Bundle-Activator>org.joget.marketplace.problems.Activator</Bundle-Activator>
+                        <Bundle-Activator>org.joget.marketplace.guardrails.Activator</Bundle-Activator>
                         <Import-Package>!*,org.joget.report.dao,org.joget.report.model,org.joget.report.service,org.joget.commons.util,org.joget.plugin.base,org.joget.plugin.property.model,org.joget.plugin.property.service,org.joget.directory.model,org.joget.directory.model.service,org.joget.directory.dao,org.joget.workflow.model,org.joget.workflow.model.dao,org.joget.workflow.model.service,org.joget.workflow.util,org.joget.apps.app.dao,org.joget.apps.app.lib,org.joget.apps.app.model,org.joget.apps.app.service,org.joget.apps.datalist.lib,org.joget.apps.datalist.model,org.joget.apps.datalist.service,org.joget.apps.form.lib,org.joget.apps.form.dao,org.joget.apps.form.model,org.joget.apps.form.service,org.joget.apps.list.service,org.joget.apps.userview.lib,org.joget.apps.userview.model,org.joget.apps.userview.service,org.joget.apps.workflow.lib,javax.servlet;version=!,javax.servlet.http;version=!,org.osgi.framework;version="1.3.0"</Import-Package>
                         <!-- End change package and plugin class here -->
                         <Embed-Dependency>*;scope=compile|runtime;inline=false</Embed-Dependency>
@@ -57,7 +57,7 @@
                         <DynamicImport-Package>*</DynamicImport-Package>
                         
                         <!-- Plugin Information -->
-                        <Joget-Name>Builder Problems</Joget-Name>
+                        <Joget-Name>App Guardrails</Joget-Name>
                         <Joget-Description>Shows what to fix, and where, while you edit a builder</Joget-Description>
                     </instructions>
                 </configuration>

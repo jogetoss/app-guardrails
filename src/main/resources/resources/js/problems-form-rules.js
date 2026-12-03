@@ -1,5 +1,5 @@
 /*
- * Builder Problems: rules for the Form Builder. They run on the form definition (CustomBuilder.data): the form's
+ * App Guardrails: rules for the Form Builder. They run on the form definition (CustomBuilder.data): the form's
  * properties and its tree of elements. A field with the id "abc" is stored in the column c_abc of the table
  * app_fd_<tableName>, which is where the naming limits come from.
  */

@@ -1,4 +1,4 @@
-package org.joget.marketplace.problems;
+package org.joget.marketplace.guardrails;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -12,7 +12,7 @@ public class Activator implements BundleActivator {
 
     public void start(BundleContext context) {
         registrationList = new ArrayList<ServiceRegistration>();
-        registrationList.add(context.registerService(BuilderProblems.class.getName(), new BuilderProblems(), null));
+        registrationList.add(context.registerService(AppGuardrails.class.getName(), new AppGuardrails(), null));
     }
 
     public void stop(BundleContext context) {

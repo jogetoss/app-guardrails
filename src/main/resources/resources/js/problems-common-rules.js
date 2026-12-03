@@ -1,5 +1,5 @@
 /*
- * Builder Problems: rules for every builder. They run on the definition being edited (CustomBuilder.data) and on the
+ * App Guardrails: rules for every builder. They run on the definition being edited (CustomBuilder.data) and on the
  * palette (ctx.palette = CustomBuilder.paletteElements). Both do nothing while ctx.palette is null or empty.
  *
  * Which nodes are checked

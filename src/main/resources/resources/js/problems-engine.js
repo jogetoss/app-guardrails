@@ -1,5 +1,5 @@
 /*
- * Builder Problems: the rule engine. Plain JavaScript with no DOM access, so the same code runs in the builder and in
+ * App Guardrails: the rule engine. Plain JavaScript with no DOM access, so the same code runs in the builder and in
  * node tests. A rule is a function (data, options, add) that calls add(issue) for each problem it finds.
  *
  * A rule is registered for one builder ("form", "datalist", "userview", "process") or for every builder ("*").

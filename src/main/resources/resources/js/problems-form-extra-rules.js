@@ -1,5 +1,5 @@
 /*
- * Builder Problems: more rules for the Form Builder, ported from the App Review rules (FileUploadRestrictionsRule,
+ * App Guardrails: more rules for the Form Builder, ported from the App Review rules (FileUploadRestrictionsRule,
  * HardcodedDropdownRule, NamingConventionRule, DanglingReferenceRule). Same definition shape as problems-form-rules.js:
  * {className, properties: {id, tableName, loadBinder, storeBinder, ...}, elements: [...]}, each element
  * {className, properties: {id, ...}, elements: [...]}.

@@ -1,5 +1,5 @@
 /*
- * Builder Problems: rules for the List Builder. Ported in part from the App Review rules (DatalistColumnCountRule,
+ * App Guardrails: rules for the List Builder. Ported in part from the App Review rules (DatalistColumnCountRule,
  * TextFieldFilterRule, JdbcBinderSqlRule's SELECT * and unbounded checks, DanglingReferenceRule).
  *
  * The definition (CustomBuilder.data in the List Builder, parsed at runtime by JsonUtil.parseElementFromJsonObject):

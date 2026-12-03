@@ -1,5 +1,5 @@
 /*
- * Builder Problems: rules for the Process Builder (builder "process"). They run on CustomBuilder.data, which in the
+ * App Guardrails: rules for the Process Builder (builder "process"). They run on CustomBuilder.data, which in the
  * Process Builder is the whole package, not the process on the canvas. Checked against jw-community 8.2-SNAPSHOT
  * (AppUtil.getXpdlAndMappingJsonObj builds it; pbuilder.js generateProcessData reads it and updateXpdl, the
  * "beforeUpdate" callback, writes the canvas back into it before every CustomBuilder.update):

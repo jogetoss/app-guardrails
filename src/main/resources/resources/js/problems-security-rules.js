@@ -1,5 +1,5 @@
 /*
- * Builder Problems: security rules. They run for every builder (form, datalist, userview, process) on any definition,
+ * App Guardrails: security rules. They run for every builder (form, datalist, userview, process) on any definition,
  * by reading every string in it with Engine.walkStrings. Ported from the App Review engine (Secrets.PATTERNS,
  * HardcodedSecretsRule, JdbcBinderSqlRule + SqlClassifier, HashVarDatalistBinderRule, HashVarEmailRule,
  * HashVarBrowserCodeRule, NoescapeRule, PlainHttpRule, JsonToolRule) and checked against jw-community AppUtil

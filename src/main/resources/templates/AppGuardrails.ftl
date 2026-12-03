@@ -3,7 +3,7 @@
         if (typeof CustomBuilder === "undefined") {
             return;
         }
-        var base = CustomBuilder.contextPath + "/plugin/org.joget.marketplace.problems.BuilderProblems/";
+        var base = CustomBuilder.contextPath + "/plugin/org.joget.marketplace.guardrails.AppGuardrails/";
         // the builder core is showing; its own type is the safest source, the URL the fallback
         var type = CustomBuilder.builderType;
         if (!type) {

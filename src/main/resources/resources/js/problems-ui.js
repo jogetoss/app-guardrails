@@ -1,5 +1,5 @@
 /*
- * Builder Problems: the Problems button, panel and canvas markers inside a builder. The checks run in the browser on
+ * App Guardrails: the Problems button, panel and canvas markers inside a builder. The checks run in the browser on
  * CustomBuilder.data (problems-engine.js), so nothing is sent to the server while editing.
  *
  * The button follows the builder's own lifecycle, not the page's: every change goes through CustomBuilder.update, and

@@ -1,4 +1,4 @@
-package org.joget.marketplace.problems;
+package org.joget.marketplace.guardrails;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -11,11 +11,11 @@ import org.joget.plugin.base.PluginManager;
  * Adds a Problems button to the form, list, UI and process builders. The checks run in the browser (resources/js), on the definition being edited,
  * so this class only injects the script that loads them.
  */
-public class BuilderProblems extends UiHtmlInjectorPluginAbstract {
+public class AppGuardrails extends UiHtmlInjectorPluginAbstract {
 
     @Override
     public String getName() {
-        return "Builder Problems";
+        return "App Guardrails";
     }
 
     @Override
@@ -29,7 +29,7 @@ public class BuilderProblems extends UiHtmlInjectorPluginAbstract {
     }
 
     public String getLabel() {
-        return "Builder Problems";
+        return "App Guardrails";
     }
 
     public String getClassName() {
@@ -64,6 +64,6 @@ public class BuilderProblems extends UiHtmlInjectorPluginAbstract {
         PluginManager pluginManager = (PluginManager) AppUtil.getApplicationContext().getBean("pluginManager");
         Map data = new HashMap();
         data.put("plugin", this);
-        return pluginManager.getPluginFreeMarkerTemplate(data, getClassName(), "/templates/BuilderProblems.ftl", null);
+        return pluginManager.getPluginFreeMarkerTemplate(data, getClassName(), "/templates/AppGuardrails.ftl", null);
     }
 }

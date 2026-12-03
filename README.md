@@ -1,4 +1,6 @@
-# Builder Problems
+# App Guardrails
+
+Guardrails for app builders (GitLab jw-community #1719): warns developers, while they build, about things that cause errors, security holes or poor performance. Internally the checks are called problems, so the toolbar button, `BuilderProblems` script object and `bp-` CSS ids keep that name.
 
 Shows what to fix, and where, while you edit a builder. A **Problems** button in the toolbar of the Form, List, UI
 and Process builders lists the issues in the definition you are editing. Click an issue to select the element.

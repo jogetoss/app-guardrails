@@ -1,5 +1,5 @@
 /*
- * Builder Problems: rules for the UI Builder (builder "userview"). They run on the UI definition (CustomBuilder.data),
+ * App Guardrails: rules for the UI Builder (builder "userview"). They run on the UI definition (CustomBuilder.data),
  * checked against jw-community 8.2-SNAPSHOT (ubuilder.core.js initDefaultUserviewDataModel, addCategory,
  * updateElementId, getRuleObject; the menu property files in wflow-core properties/userview/*.json):
  *
