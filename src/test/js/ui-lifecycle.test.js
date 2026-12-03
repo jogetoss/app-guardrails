@@ -117,6 +117,7 @@ test("marking: the canvas style goes into the frame once, errors stay marked ove
     const s = sandbox();
     const c = fakeCanvas(s), a = fakeEl();
     c.body.find = () => ({removeAttr() { a.attrs = {}; }});
+    s.UI.index = () => ({});
     s.UI.find = (p) => p.processId === "p2" ? {length: 0} : a;
     s.UI.mark([{elementId: "x", severity: "error"}, {elementId: "x", severity: "warning"}, {elementId: "y", severity: "warning", processId: "p2"}]);
     assert.strictEqual(a.attrs["data-bp-problem"], "error", "a later warning does not replace an error");
@@ -208,4 +209,71 @@ test("DX 8.2: an issue of another process switches by hash and selects once the 
     assert.strictEqual(s.ctx.window.location.hash, "p2");
     assert.strictEqual(s.ctx.timers.length, 1);
     assert.strictEqual(s.ctx.ProcessBuilder.preSelect, undefined);
+});
+
+test("init on a builder switch forgets the previous builder: lookup, list, timers, and drops answers still on their way", () => {
+    const s = sandbox();
+    s.UI.schedule = () => {};
+    const calls = [];
+    s.ctx.$.ajax = () => { const o = {done(f) { o.f = f; return o; }, fail() { return o; }, always(f) { calls.push(f); return o; }}; return o; };
+    s.UI.lookup = {forms: {old: true}};
+    s.UI.list = [{ruleId: "x"}];
+    s.UI.init("datalist");
+    assert.strictEqual(s.UI.lookup, null, "the previous builder's lookup is gone");
+    assert.strictEqual(JSON.stringify(s.UI.list), "[]");
+    const gen = s.UI.gen;
+    // an answer for the old builder arrives after another switch
+    s.UI.init("form");
+    assert.ok(s.UI.gen > gen);
+    calls.splice(0, 3).forEach((f) => f());
+    assert.strictEqual(s.UI.lookup, null, "a late answer from the previous switch is dropped");
+    calls.forEach((f) => f());
+    assert.deepStrictEqual(Object.keys(s.UI.lookup || {}).sort(), ["datalists", "forms", "processes", "userviews"], "the current answer is used");
+});
+
+test("a changed app in the same page refetches the lookup once; a failed lookup is not retried on every edit", () => {
+    const s = sandbox();
+    s.UI.schedule = () => {};
+    let loads = 0;
+    s.UI.loadLookup = () => { loads++; };
+    s.UI.loadOverview = () => {};
+    s.UI.ensureButton = () => {};
+    s.UI.covered = () => true;
+    s.UI.appSeen = "a/1";
+    s.UI.changed();
+    s.UI.changed();
+    assert.strictEqual(loads, 0, "same app: nothing fetched");
+    s.CB.appId = "b";
+    s.UI.lookup = {forms: {}};
+    s.UI.changed();
+    s.UI.changed();
+    assert.strictEqual(loads, 1, "other app: fetched once, old lookup dropped");
+    assert.strictEqual(s.UI.lookup, null);
+});
+
+test("an old lookup answer neither frees the busy flag of the current request nor lands after the app changed", () => {
+    const s = sandbox();
+    s.UI.schedule = () => {};
+    const calls = [];
+    let started = 0;
+    s.ctx.$.ajax = () => { started++; const o = {done() { return o; }, fail() { return o; }, always(f) { calls.push(f); return o; }}; return o; };
+    s.UI.init("form");
+    s.UI.init("form");
+    assert.strictEqual(started, 6, "one batch per init");
+    calls.splice(0, 3).forEach((f) => f());
+    s.UI.loadLookup();
+    assert.strictEqual(started, 6, "the stale answer did not free the flag, so no duplicate batch");
+    // the app changes while the current batch is on its way
+    s.CB.appId = "other";
+    calls.forEach((f) => f());
+    assert.strictEqual(s.UI.lookup, null, "an answer for the old app is dropped");
+});
+
+test("init trusts the builder that is showing, not the type its template captured", () => {
+    const s = sandbox();
+    s.UI.schedule = () => {};
+    s.ctx.$.ajax = () => { const o = {done() { return o; }, fail() { return o; }, always() { return o; }}; return o; };
+    s.CB.builderType = "app";
+    s.UI.init("form");
+    assert.strictEqual(s.UI.builder, "app");
 });

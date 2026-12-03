@@ -5,29 +5,70 @@
  * The button follows the builder's own lifecycle, not the page's: every change goes through CustomBuilder.update, and
  * every load, undo, redo, "apply JSON" and same-type switch goes through CustomBuilder.loadJson. Both are wrapped once.
  */
-// the console runs this file again on every builder switch: let go of the previous copy's observer and handlers first
+// a copy of this file that is already loaded is replaced: let go of its observer and handlers first. (The console's
+// loadScript does not run a file twice, so a builder switch calls init again on the same object; init resets it.)
 if (typeof BuilderProblemsUI !== "undefined" && BuilderProblemsUI && typeof BuilderProblemsUI.remove === "function") {
     BuilderProblemsUI.remove();
 }
 var BuilderProblemsUI = {
     TYPES: ["form", "datalist", "userview", "process", "app"],
-    WHOLE: {form: "Form", datalist: "List", userview: "UI", process: "Package", app: "App"},
+    /* what a whole-definition issue belongs to */
+    whole: function (builder) {
+        return {
+            form: BuilderProblems.t("ui.whole.form", "Form"), datalist: BuilderProblems.t("ui.whole.datalist", "List"),
+            userview: BuilderProblems.t("ui.whole.userview", "UI"), process: BuilderProblems.t("ui.whole.process", "Package"),
+            app: BuilderProblems.t("ui.whole.app", "App")
+        }[builder] || "";
+    },
     builder: "form",
     list: [],
     lookup: null,
     overview: null,
     timer: null,
+    /* bumped whenever the builder changes under us, so an answer that arrives late is dropped */
+    gen: 0,
+
+    /* forget everything about the builder shown before: the console keeps this object across builder switches */
+    reset: function () {
+        var self = BuilderProblemsUI;
+        self.gen++;
+        clearTimeout(self.timer);
+        clearTimeout(self.markTimer);
+        if (self.observer) {
+            self.observer.disconnect();
+        }
+        self.observer = null;
+        self.observed = null;
+        self.closePanel(false);
+        self.lookup = null;
+        self.lookupBusy = false;
+        self.overview = null;
+        self.list = [];
+        self.drawnSig = null;
+    },
+
+    /* the app the lookup belongs to */
+    appKey: function () {
+        return CustomBuilder.appId + "/" + CustomBuilder.appVersion;
+    },
 
     init: function (type) {
         var self = BuilderProblemsUI;
+        self.reset();
+        // two quick switches can run an older switch's init last: trust the builder that is showing
+        type = CustomBuilder.builderType || type;
         self.builder = type;
+        self.appSeen = self.appKey();
         self.hook();
         self.ensureButton();
         self.loadLookup();
         // the App Composer page asks for the same scan; let it go first, so two first scans do not run together
         if (self.builder === "app") {
+            var gen = self.gen;
             setTimeout(function () {
-                BuilderProblemsUI.loadOverview(true);
+                if (BuilderProblemsUI.gen === gen) {
+                    BuilderProblemsUI.loadOverview(true);
+                }
             }, 2500);
         }
         // the Process Builder switches process by changing the URL hash, which neither updates nor loads the definition
@@ -37,7 +78,12 @@ var BuilderProblemsUI = {
         self.refresh();
         // the plugin palette (a list's actions, for one) can finish loading after the builder opens, and the rules that
         // need it stay quiet until it has; look once more a little later
-        setTimeout(self.schedule, 3000);
+        var again = self.gen;
+        setTimeout(function () {
+            if (BuilderProblemsUI.gen === again) {
+                BuilderProblemsUI.schedule();
+            }
+        }, 3000);
     },
 
     /* wrap the two functions every change to the definition goes through, once each */
@@ -70,6 +116,13 @@ var BuilderProblemsUI = {
             return;
         }
         self.builder = type;
+        // another app loaded in the same page (same builder type): its forms and lists are not the ones we looked up
+        if (self.appSeen !== self.appKey()) {
+            self.appSeen = self.appKey();
+            self.lookup = null;
+            self.overview = null;
+            self.loadLookup();
+        }
         self.ensureButton();
         self.schedule();
     },
@@ -79,9 +132,9 @@ var BuilderProblemsUI = {
         if ($("#bp-btn").length || !$("#builderToolbar").length) {
             return;
         }
-        var btn = $('<button class="btn btn-light" type="button" id="bp-btn" aria-haspopup="dialog">' +
-                '<i class="las la-exclamation-triangle"></i> <span class="bp-label"></span><b class="bp-count" hidden></b></button>');
-        btn.find(".bp-label").text("Problems");
+        var btn = $('<button class="btn btn-light" type="button" id="bp-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="bp-panel" title="" aria-label="">' +
+                '<i class="las la-exclamation-triangle"></i></button>');
+        btn.attr({title: BuilderProblems.t("ui.problems", "Problems"), "aria-label": BuilderProblems.t("ui.problems", "Problems")});
         // Bootstrap 4 (DX 8) spells the margin mr-3, Bootstrap 5 (DX 9) me-3
         var group = $('<div class="btn-group toolbar-group mr-3 me-3" role="group" id="bp-tools"></div>').append(btn);
         var anchor = $("#builderToolbar .advanced-tools-toogle");
@@ -104,6 +157,13 @@ var BuilderProblemsUI = {
             return;
         }
         var base = CustomBuilder.contextPath + "/web/json/console/app/" + CustomBuilder.appId + "/" + CustomBuilder.appVersion + "/";
+        var key = self.appKey(), gen = self.gen;
+        // stamped with the generation, so an answer for an earlier builder cannot free the flag of the current request
+        var token = key + "#" + gen;
+        if (self.lookupBusy === token) {
+            return;
+        }
+        self.lookupBusy = token;
         var keys = {forms: "forms/options", datalists: "datalist/options", userviews: "userview/options"}, got = {}, pending = 3, failed = false;
         Object.keys(keys).forEach(function (k) {
             $.ajax({url: base + keys[k], dataType: "json", cache: false}).done(function (options) {
@@ -118,8 +178,16 @@ var BuilderProblemsUI = {
                 failed = true;
             }).always(function () {
                 if (--pending === 0) {
+                    if (self.gen !== gen || self.appKey() !== key) {
+                        // the builder or the app changed while this was on its way; the answer belongs to the old one
+                        return;
+                    }
+                    self.lookupBusy = false;
                     // a partial lookup would report real forms as missing, so use it only when all three arrived
-                    self.lookup = failed ? null : {forms: got.forms, datalists: got.datalists, userviews: got.userviews, processes: null};
+                    // a failed read keeps the lookup we already had for this app
+                    if (!failed) {
+                        self.lookup = {forms: got.forms, datalists: got.datalists, userviews: got.userviews, processes: null};
+                    }
                     self.schedule();
                 }
             });
@@ -135,7 +203,13 @@ var BuilderProblemsUI = {
             return;
         }
         var url = CustomBuilder.contextPath + "/web/json/console/app/" + CustomBuilder.appId + "/" + CustomBuilder.appVersion + "/builders/overview";
+        var key = self.appKey(), gen = self.gen, stale = function () {
+            return self.gen !== gen || self.appKey() !== key;
+        };
         $.ajax({url: url, dataType: "json", cache: false}).done(function (items) {
+            if (stale()) {
+                return;
+            }
             var n = 0, seen = false;
             Object.keys(items || {}).forEach(function (k) {
                 ((items[k] && items[k].data) || []).forEach(function (d) {
@@ -149,11 +223,14 @@ var BuilderProblemsUI = {
             self.overview = {beanshell: seen || Object.keys(items || {}).length > 0 ? n : null};
             self.schedule();
         }).fail(function () {
+            if (stale()) {
+                return;
+            }
             self.overview = null;
             // the first scan of a big app can fail while the page's own request is writing it: once more later
             if (retry) {
                 setTimeout(function () {
-                    if (BuilderProblemsUI === self) {
+                    if (!stale()) {
                         self.loadOverview(false);
                     }
                 }, 5000);
@@ -173,16 +250,21 @@ var BuilderProblemsUI = {
 
     remove: function () {
         var self = BuilderProblemsUI;
-        clearTimeout(self.timer);
-        clearTimeout(self.markTimer);
-        if (self.observer) {
-            self.observer.disconnect();
-        }
-        self.observer = null;
-        self.observed = null;
-        $("#bp-tools, #bp-panel").remove();
-        $(document).off("click.bp");
+        self.reset();
+        $("#bp-tools").remove();
         $(window).off("hashchange.bp");
+        // take the markers and their style out of the canvas frame
+        try {
+            var B = CustomBuilder.Builder;
+            if (B && B.frameBody) {
+                B.frameBody.find("[data-bp-problem]").removeAttr("data-bp-problem");
+            }
+            if (B && B.frameHead) {
+                B.frameHead.find("#bp-canvas-style").remove();
+            }
+        } catch (e) {
+            // the frame is already gone
+        }
     },
 
     /* what only the browser knows: the plugins' settings, and the app's other definitions once loaded */
@@ -233,11 +315,32 @@ var BuilderProblemsUI = {
         var errors = todo.filter(function (i) {
             return i.severity === "error";
         }).length;
+        // icon only: its colour says there is something (amber for warnings, red for errors); the count is in the tooltip
+        var warnings = todo.length - errors, parts = [];
+        if (errors) {
+            parts.push(errors === 1 ? BuilderProblems.t("ui.count.error.one", "{0} error", [errors])
+                    : BuilderProblems.t("ui.count.error.many", "{0} errors", [errors]));
+        }
+        if (warnings) {
+            parts.push(warnings === 1 ? BuilderProblems.t("ui.count.warning.one", "{0} warning", [warnings])
+                    : BuilderProblems.t("ui.count.warning.many", "{0} warnings", [warnings]));
+        }
+        var label = parts.length ? BuilderProblems.t("ui.problemsCount", "Problems: {0}", [parts.join(BuilderProblems.t("ui.separator", ", "))])
+                : BuilderProblems.t("ui.problems", "Problems");
+        // the shape changes as well as the colour: triangle, or a circled cross for errors
         $("#bp-btn").toggleClass("bp-has-errors", errors > 0).toggleClass("bp-has-problems", todo.length > 0)
-                .find(".bp-count").text(todo.length).prop("hidden", todo.length === 0);
+                .attr({title: label, "aria-label": label})
+                .find("i").attr("class", errors > 0 ? "las la-times-circle" : "las la-exclamation-triangle");
         self.mark(todo);
+        // redraw only when the list changed, so an open panel keeps its scroll position and focus while you edit
+        var sig = JSON.stringify(self.list.map(function (i) {
+            return [i.ruleId, i.severity, i.processId, i.elementId, i.occurrence, i.message, i.fix];
+        }));
         if ($("#bp-panel").length) {
-            self.draw();
+            self.bindFrame();
+            if (sig !== self.drawnSig) {
+                self.draw();
+            }
         }
     },
 
@@ -251,14 +354,17 @@ var BuilderProblemsUI = {
         if (!B.frameHead.find("#bp-canvas-style").length) {
             B.frameHead.append('<style id="bp-canvas-style">' +
                     '[data-bp-problem="error"]{outline:2px solid #c62828 !important;outline-offset:-2px}' +
-                    '[data-bp-problem="warning"]{outline:2px dashed #d98a00 !important;outline-offset:-2px}</style>');
+                    '[data-bp-problem="warning"]{outline:2px dashed #b45309 !important;outline-offset:-2px}</style>');
         }
         body.find("[data-bp-problem]").removeAttr("data-bp-problem");
+        var index = null;
         todo.forEach(function (p) {
             if (!p.elementId) {
                 return;
             }
-            var el = self.find(p);
+            // one pass over the canvas for all issues, not one per issue
+            index = index || self.index();
+            var el = self.find(p, index);
             // an error mark is never replaced by a warning on the same element
             if (el.length && el.attr("data-bp-problem") !== "error") {
                 el.attr("data-bp-problem", p.severity);
@@ -305,7 +411,7 @@ var BuilderProblemsUI = {
 
     /* the canvas element of an issue: the nth one with that id, so elements sharing an id can be told apart; in the
        Process Builder only issues of the process on the canvas have an element there (ids repeat across processes) */
-    find: function (p) {
+    find: function (p, index) {
         var body = CustomBuilder.Builder && CustomBuilder.Builder.frameBody;
         if (!body || !p.elementId) {
             return $();
@@ -314,10 +420,20 @@ var BuilderProblemsUI = {
         if (p.processId && cur !== null && p.processId !== cur) {
             return $();
         }
-        var all = body.find("[data-cbuilder-id]").filter(function () {
-            return String($(this).attr("data-cbuilder-id")) === String(p.elementId);
-        });
-        return all.eq(p.occurrence || 0);
+        var all = (index || BuilderProblemsUI.index())[String(p.elementId)] || [];
+        return all[p.occurrence || 0] ? $(all[p.occurrence || 0]) : $();
+    },
+
+    /* the canvas elements by their id, in document order */
+    index: function () {
+        var map = {}, body = CustomBuilder.Builder && CustomBuilder.Builder.frameBody;
+        if (body) {
+            body.find("[data-cbuilder-id]").each(function () {
+                var id = String(this.getAttribute("data-cbuilder-id"));
+                (map[id] = map[id] || []).push(this);
+            });
+        }
+        return map;
     },
 
     toggle: function () {
@@ -327,57 +443,152 @@ var BuilderProblemsUI = {
             return;
         }
         if ($("#bp-panel").length) {
-            $("#bp-panel").remove();
-            $(document).off("click.bp");
+            self.closePanel(true);
             return;
         }
         self.loadLookup();
         self.loadOverview(false);
-        $("body").append('<div id="bp-panel" role="dialog" aria-label="Problems"></div>');
+        $("body").append('<div id="bp-panel" role="dialog" tabindex="-1"></div>');
+        $("#bp-panel").attr("aria-label", BuilderProblems.t("ui.problems", "Problems"));
+        $("#bp-btn").attr("aria-expanded", "true");
         self.compute();
         self.draw();
-        $(document).on("click.bp", function (e) {
-            if (!$(e.target).closest("#bp-panel, #bp-btn").length) {
-                $("#bp-panel").remove();
-                $(document).off("click.bp");
+        $("#bp-panel").focus();
+        // a click outside the panel closes it, and so does Escape. The canvas frame is another document and its own
+        // handlers stop clicks from bubbling, so there it is listened for in the capture phase.
+        self.outside = function (e) {
+            var inside = $(e.target).closest("#bp-panel, #bp-btn").length > 0;
+            if (e.type === "keydown") {
+                if (e.key === "Escape" || e.keyCode === 27) {
+                    // focus goes back to the button only when it was in the panel; Escape typed elsewhere keeps its focus
+                    self.closePanel(inside || $(document.activeElement).closest("#bp-panel").length > 0);
+                }
+            } else if (!inside) {
+                self.closePanel(false);
             }
-        });
+        };
+        $(document).on("click.bp keydown.bp", self.outside);
+        $(window).on("resize.bp", self.place);
+        self.bindFrame();
+    },
+
+    /* the canvas frame's document; a reload of the canvas replaces it, so this is checked on every refresh */
+    bindFrame: function () {
+        var self = BuilderProblemsUI, doc = null;
+        try {
+            doc = CustomBuilder.Builder.iframe.contentDocument;
+        } catch (e) {
+            doc = null;
+        }
+        if (doc === self.frameDoc) {
+            return;
+        }
+        self.unbindFrame();
+        if (doc && self.outside) {
+            ["mousedown", "keydown"].forEach(function (type) {
+                doc.addEventListener(type, self.outside, true);
+            });
+            self.frameDoc = doc;
+        }
+    },
+
+    unbindFrame: function () {
+        var self = BuilderProblemsUI, doc = self.frameDoc;
+        if (doc) {
+            try {
+                ["mousedown", "keydown"].forEach(function (type) {
+                    doc.removeEventListener(type, self.outside, true);
+                });
+            } catch (e) {
+                // the frame is already gone
+            }
+        }
+        self.frameDoc = null;
+    },
+
+    closePanel: function (focusButton) {
+        var self = BuilderProblemsUI;
+        $("#bp-panel").remove();
+        self.drawnSig = null;
+        $(document).off("click.bp keydown.bp");
+        $(window).off("resize.bp");
+        self.unbindFrame();
+        self.outside = null;
+        $("#bp-btn").attr("aria-expanded", "false");
+        if (focusButton) {
+            $("#bp-btn").focus();
+        }
+    },
+
+    /* under the button, kept on screen; mirrored in a right-to-left console */
+    place: function () {
+        var pop = $("#bp-panel"), btn = $("#bp-btn")[0];
+        if (!pop.length || !btn) {
+            return;
+        }
+        var at = btn.getBoundingClientRect();
+        if (!at.width && !at.height) {
+            return;
+        }
+        var w = pop.outerWidth(), rtl = $("body").css("direction") === "rtl";
+        var left = rtl ? at.right - w : at.left;
+        pop.css({top: at.bottom + 6, left: Math.max(8, Math.min(left, window.innerWidth - w - 8)),
+            maxHeight: Math.max(120, Math.min(window.innerHeight * 0.6, window.innerHeight - at.bottom - 14))});
     },
 
     row: function (p) {
         var self = BuilderProblemsUI;
-        var li = $('<li><button type="button"><i class="las"></i><span><small></small><b></b><em></em></span></button></li>');
+        // a row that names an element is a button; one that does not is plain text (a disabled button is greyed out and unreachable)
+        var li = $(p.elementId ? '<li><button type="button" class="bp-row"><i class="las" aria-hidden="true"></i><span><small></small><b></b><em></em></span></button></li>'
+                : '<li><div class="bp-row"><i class="las" aria-hidden="true"></i><span><small></small><b></b><em></em></span></div></li>');
         var icon = {error: "la-times-circle bp-error", warning: "la-exclamation-circle bp-warning"}[p.severity] || "la-info-circle bp-info";
         li.find("i").addClass(icon);
         // whole-definition issues have no element: name what they belong to
-        var where = (p.processId ? p.processId + " › " : "") + (p.elementId ? p.elementId : self.WHOLE[self.builder] || "");
+        var where = (p.processId ? p.processId + " / " : "") + (p.elementId ? p.elementId : self.whole(self.builder));
         li.find("small").text(where);
-        li.find("b").text(p.message);
+        li.find("b").text(p.message).prepend($('<span class="bp-sr"></span>').text(
+                p.severity === "error" ? BuilderProblems.t("ui.severity.error", "Error: ")
+                : p.severity === "warning" ? BuilderProblems.t("ui.severity.warning", "Warning: ") : BuilderProblems.t("ui.severity.info", "Suggestion: ")));
         li.find("em").text(p.fix || "").prop("hidden", !p.fix);
-        li.find("button").prop("disabled", !p.elementId).on("click", function () {
-            self.show(p);
-        });
+        if (p.elementId) {
+            li.find("button").data("bpKey", [p.ruleId, p.processId, p.elementId, p.occurrence, p.message].join("|")).on("click", function () {
+                self.show(p);
+            });
+        }
         return li;
     },
 
     draw: function () {
-        var self = BuilderProblemsUI, pop = $("#bp-panel").empty();
+        var self = BuilderProblemsUI, pop = $("#bp-panel");
+        // keep where the reader was: scroll, the open suggestions and the focused row
+        var top = pop.scrollTop(), open = pop.find("details").prop("open"), active = document.activeElement;
+        var focused = $(active).closest("#bp-panel").length ? (active.tagName === "SUMMARY" ? "summary" : $(active).data("bpKey")) : null;
+        pop.empty();
+        self.drawnSig = JSON.stringify(self.list.map(function (i) {
+            return [i.ruleId, i.severity, i.processId, i.elementId, i.occurrence, i.message, i.fix];
+        }));
         var todo = self.actionable(self.list), tips = self.list.filter(function (i) {
             return todo.indexOf(i) < 0;
         });
-        var at = $("#bp-btn")[0].getBoundingClientRect();
         var place = function () {
-            var w = pop.outerWidth();
-            pop.css({top: at.bottom + 6, left: Math.max(8, Math.min(at.left, window.innerWidth - w - 8)),
-                maxHeight: Math.max(120, Math.min(window.innerHeight * 0.6, window.innerHeight - at.bottom - 14))});
+            self.place();
+            pop.scrollTop(top);
+            if (focused) {
+                var target = focused === "summary" ? pop.find("summary") : pop.find("button.bp-row").filter(function () {
+                    return $(this).data("bpKey") === focused;
+                });
+                if (target.length && target[0].focus) {
+                    target[0].focus({preventScroll: true});
+                }
+            }
         };
         if (todo.length === 0 && tips.length === 0) {
-            pop.append('<p class="bp-none"><i class="las la-check-circle"></i> <span></span></p>').find("span").text("No problems found.");
+            pop.append('<p class="bp-none"><i class="las la-check-circle"></i> <span></span></p>').find("span").text(BuilderProblems.t("ui.none", "No problems found."));
             place();
             return;
         }
         if (todo.length === 0) {
-            pop.append('<p class="bp-none"><i class="las la-check-circle"></i> <span></span></p>').find("span").text("No problems found, only suggestions.");
+            pop.append('<p class="bp-none"><i class="las la-check-circle"></i> <span></span></p>').find("span").text(BuilderProblems.t("ui.noneOnlySuggestions", "No problems found, only suggestions."));
         } else {
             var ul = $("<ul></ul>");
             todo.forEach(function (p) {
@@ -387,7 +598,8 @@ var BuilderProblemsUI = {
         }
         if (tips.length) {
             var details = $('<details class="bp-tips"><summary></summary><ul></ul></details>');
-            details.find("summary").text("Suggestions (" + tips.length + ")");
+            details.find("summary").text(BuilderProblems.t("ui.suggestions", "Suggestions ({0})", [tips.length]));
+            details.prop("open", !!open);
             tips.forEach(function (p) {
                 details.find("ul").append(self.row(p));
             });

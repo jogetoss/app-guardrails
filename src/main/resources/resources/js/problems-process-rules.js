@@ -206,14 +206,16 @@
                         return;
                     }
                     add(issueAt(proc, a, {severity: "warning",
-                        message: "The activity \"" + a.name + "\" in " + label(proc) + " is mapped to the form \"" + formId +
-                                "\", which is not in this app. Joget shows a default form instead, with every workflow variable as an editable field.",
-                        fix: "Map an existing form to the activity."}));
+                        message: Engine.t("process.unmappedForm.missing", "The activity \"{0}\" in {1} is mapped to the form \"{2}\"" +
+                                ", which is not in this app. Joget shows a default form instead, with every workflow variable as an editable field.",
+                                [a.name, label(proc), formId]),
+                        fix: Engine.t("process.unmappedForm.missing.fix", "Map an existing form to the activity.")}));
                 } else if (!external) {
                     add(issueAt(proc, a, {severity: "warning",
-                        message: "The activity \"" + a.name + "\" in " + label(proc) + " has no form. Joget shows a default form instead, " +
+                        message: Engine.t("process.unmappedForm.none", "The activity \"{0}\" in {1} has no form. Joget shows a default form instead, " +
                                 "with every workflow variable as an editable field, and the step can be completed without its data or validation.",
-                        fix: "Map a form to the activity in its Mapping tab."}));
+                                [a.name, label(proc)]),
+                        fix: Engine.t("process.unmappedForm.none.fix", "Map a form to the activity in its Mapping tab.")}));
                 }
             });
         });
@@ -236,8 +238,9 @@
                     return;
                 }
                 add(issueAt(proc, a, {severity: "warning",
-                    message: "The tool \"" + a.name + "\" in " + label(proc) + " has no plugin, so it does nothing: the process moves on as if it had run, with no error.",
-                    fix: "Add a plugin in the tool's Mapping tab, or delete the tool."}));
+                    message: Engine.t("process.unmappedTool", "The tool \"{0}\" in {1} has no plugin, so it does nothing: the process moves on as if it had run, with no error.",
+                            [a.name, label(proc)]),
+                    fix: Engine.t("process.unmappedTool.fix", "Add a plugin in the tool's Mapping tab, or delete the tool.")}));
             });
         });
     });
@@ -258,9 +261,10 @@
                 }
                 var e = participantEntry(m, proc, pid);
                 add(issueAt(proc, e, {severity: "warning",
-                    message: "The participant \"" + e.name + "\" in " + label(proc) + " performs \"" + lanes.byId[pid].name +
+                    message: Engine.t("process.unmappedParticipant", "The participant \"{0}\" in {1} performs \"{2}" +
                             "\" but is mapped to nobody, so Joget gives its tasks to whoever completed the previous step.",
-                    fix: "Map the participant to a group, department or role in its Mapping tab."}));
+                            [e.name, label(proc), lanes.byId[pid].name]),
+                    fix: Engine.t("process.unmappedParticipant.fix", "Map the participant to a group, department or role in its Mapping tab.")}));
             });
         });
     });
@@ -279,9 +283,10 @@
                 }
                 var e = participantEntry(m, proc, pid);
                 add(issueAt(proc, e, {severity: "info",
-                    message: "The participant \"" + e.name + "\" in " + label(proc) + " is mapped to named users (" + str(map.value) +
+                    message: Engine.t("process.hardcodedParticipant", "The participant \"{0}\" in {1} is mapped to named users ({2}" +
                             "), so the process needs editing when they change role or leave.",
-                    fix: "Map the participant to a group or department instead."}));
+                            [e.name, label(proc), str(map.value)]),
+                    fix: Engine.t("process.hardcodedParticipant.fix", "Map the participant to a group or department instead.")}));
             });
         });
     });
@@ -301,8 +306,8 @@
         });
         if (human && !deadline) {
             add({severity: "info", elementId: "", path: [],
-                message: "No activity in any process has a deadline, so a task that nobody acts on waits forever.",
-                fix: "Add a deadline, with a reminder or escalation, to the activities that must not stall."});
+                message: Engine.t("process.missingDeadline", "No activity in any process has a deadline, so a task that nobody acts on waits forever."),
+                fix: Engine.t("process.missingDeadline.fix", "Add a deadline, with a reminder or escalation, to the activities that must not stall.")});
         }
     });
 
@@ -328,9 +333,9 @@
             }
             reported[k] = true;
             add(issueAt(proc, site, {severity: "warning",
-                message: "The workflow variable \"" + name + "\" is used " + site.where + " in " + label(proc) +
-                        ", but no process declares it, so it is always empty.",
-                fix: "Add \"" + name + "\" to the process's Workflow Variables, or correct the name."}));
+                message: Engine.t("process.undeclaredVariable", "The workflow variable \"{0}\" is used {1} in {2}" +
+                        ", but no process declares it, so it is always empty.", [name, site.where, label(proc)]),
+                fix: Engine.t("process.undeclaredVariable.fix", "Add \"{0}\" to the process's Workflow Variables, or correct the name.", [name])}));
         };
         var scan = function (value, proc, site) {
             Engine.walkStrings(value, function (s) {
@@ -343,10 +348,10 @@
         };
         m.processes.forEach(function (proc) {
             proc.activities.forEach(function (a) {
-                scan(a.node, proc, {id: a.id, path: a.path, occurrence: a.occurrence, where: "by \"" + a.name + "\""});
+                scan(a.node, proc, {id: a.id, path: a.path, occurrence: a.occurrence, where: Engine.t("process.undeclaredVariable.where.activity", "by \"{0}\"", [a.name])});
             });
             proc.transitions.forEach(function (t) {
-                scan(t.node, proc, {id: t.id, path: t.path, occurrence: 0, where: "on the transition from \"" + t.from + "\""});
+                scan(t.node, proc, {id: t.id, path: t.path, occurrence: 0, where: Engine.t("process.undeclaredVariable.where.transition", "on the transition from \"{0}\"", [t.from])});
             });
         });
         // the mappings, for processes still in the package (the builder keeps no others, but imported data may)
@@ -366,13 +371,13 @@
                 var sub = key.substring(at + 2), site;
                 if (mapKey === "participants") {
                     site = sub === "processStartWhiteList"
-                            ? {id: proc.id, occurrence: 0, where: "by who may start the process"}
-                            : {id: sub, occurrence: 0, where: "by the mapping of the participant \"" + participantEntry(m, proc, sub).name + "\""};
+                            ? {id: proc.id, occurrence: 0, where: Engine.t("process.undeclaredVariable.where.start", "by who may start the process")}
+                            : {id: sub, occurrence: 0, where: Engine.t("process.undeclaredVariable.where.participant", "by the mapping of the participant \"{0}\"", [participantEntry(m, proc, sub).name])};
                 } else if (sub === "runProcess") {
-                    site = {id: proc.id, occurrence: 0, where: "by the start of the process"};
+                    site = {id: proc.id, occurrence: 0, where: Engine.t("process.undeclaredVariable.where.run", "by the start of the process")};
                 } else {
                     var act = target(proc, sub);
-                    site = {id: act ? act.id : sub, occurrence: act ? act.occurrence : 0, where: "by the mapping of \"" + (act ? act.name : sub) + "\""};
+                    site = {id: act ? act.id : sub, occurrence: act ? act.occurrence : 0, where: Engine.t("process.undeclaredVariable.where.mapping", "by the mapping of \"{0}\"", [act ? act.name : sub])};
                 }
                 site.path = [mapKey, key];
                 scan(maps[key], proc, site);
@@ -407,9 +412,9 @@
                     return;
                 }
                 add(issueAt(proc, a, {severity: "error",
-                    message: "The sub-process step \"" + a.name + "\" in " + label(proc) + " starts the process \"" + target +
-                            "\", which is not in this app, so a case that reaches it stops there.",
-                    fix: "Set the sub-process ID to an existing process ID; the ID is typed by hand, so check it for typos."}));
+                    message: Engine.t("process.missingSubProcess", "The sub-process step \"{0}\" in {1} starts the process \"{2}" +
+                            "\", which is not in this app, so a case that reaches it stops there.", [a.name, label(proc), target]),
+                    fix: Engine.t("process.missingSubProcess.fix", "Set the sub-process ID to an existing process ID; the ID is typed by hand, so check it for typos.")}));
             });
         });
     });
@@ -423,8 +428,9 @@
         m.processes.forEach(function (proc) {
             if (proc.variables.length > max) {
                 add(issueAt(proc, {id: proc.id, path: proc.path.concat("DataFields"), occurrence: 0}, {severity: "info",
-                    message: label(proc) + " has " + proc.variables.length + " workflow variables; the check starts above " + max + ".",
-                    fix: "Keep only the variables used for routing and assignment; keep the rest in forms."}));
+                    message: Engine.t("process.tooManyVariables", "{0} has {1} workflow variables; the check starts above {2}.",
+                            [label(proc), proc.variables.length, max]),
+                    fix: Engine.t("process.tooManyVariables.fix", "Keep only the variables used for routing and assignment; keep the rest in forms.")}));
             }
         });
     });
@@ -444,8 +450,8 @@
                     var e = participantEntry(m, proc, a.performer);
                     if (/^participant\s*\d*$/i.test(e.name)) {
                         add(issueAt(proc, e, {severity: "info",
-                            message: "The participant \"" + e.name + "\" in " + label(proc) + " still has its default name.",
-                            fix: "Rename it after the role it stands for, such as \"Approver\"."}));
+                            message: Engine.t("process.genericParticipant", "The participant \"{0}\" in {1} still has its default name.", [e.name, label(proc)]),
+                            fix: Engine.t("process.genericParticipant.fix", "Rename it after the role it stands for, such as \"Approver\".")}));
                     }
                 }
             });

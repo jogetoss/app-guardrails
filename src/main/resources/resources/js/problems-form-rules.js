@@ -43,12 +43,12 @@
             var len = COLUMN_PREFIX.length + e.id.length;
             if (len > o.maxIdentifierLength) {
                 add(mark(e, {severity: "error",
-                    message: "The column name c_" + e.id + " is " + len + " characters; databases allow " + o.maxIdentifierLength + ".",
-                    fix: "Shorten the field ID to " + (o.maxIdentifierLength - COLUMN_PREFIX.length) + " characters or fewer."}));
+                    message: Engine.t("form.columnNameTooLong.error", "The column name c_{0} is {1} characters; databases allow {2}.", [e.id, len, o.maxIdentifierLength]),
+                    fix: Engine.t("form.columnNameTooLong.error.fix", "Shorten the field ID to {0} characters or fewer.", [o.maxIdentifierLength - COLUMN_PREFIX.length])}));
             } else if (len > o.warnIdentifierLength) {
                 add(mark(e, {severity: "warning",
-                    message: "The column name c_" + e.id + " is " + len + " characters, close to the database limit of " + o.maxIdentifierLength + ".",
-                    fix: "Use a shorter field ID."}));
+                    message: Engine.t("form.columnNameTooLong.warning", "The column name c_{0} is {1} characters, close to the database limit of {2}.", [e.id, len, o.maxIdentifierLength]),
+                    fix: Engine.t("form.columnNameTooLong.warning.fix", "Use a shorter field ID.")}));
             }
         });
     });
@@ -62,12 +62,12 @@
         var len = TABLE_PREFIX.length + table.length, limit = o.maxIdentifierLength - TABLE_PREFIX.length;
         if (len > o.maxIdentifierLength) {
             add({severity: "error", elementId: "", path: [],
-                message: "The table name " + TABLE_PREFIX + table + " is " + len + " characters; databases allow " + o.maxIdentifierLength + ".",
-                fix: "Shorten the form's Table Name to " + limit + " characters or fewer."});
+                message: Engine.t("form.tableNameTooLong.error", "The table name {0} is {1} characters; databases allow {2}.", [TABLE_PREFIX + table, len, o.maxIdentifierLength]),
+                fix: Engine.t("form.tableNameTooLong.error.fix", "Shorten the form's Table Name to {0} characters or fewer.", [limit])});
         } else if (len > o.warnIdentifierLength) {
             add({severity: "warning", elementId: "", path: [],
-                message: "The table name " + TABLE_PREFIX + table + " is " + len + " characters, close to the database limit of " + o.maxIdentifierLength + ".",
-                fix: "Use a shorter Table Name."});
+                message: Engine.t("form.tableNameTooLong.warning", "The table name {0} is {1} characters, close to the database limit of {2}.", [TABLE_PREFIX + table, len, o.maxIdentifierLength]),
+                fix: Engine.t("form.tableNameTooLong.warning.fix", "Use a shorter Table Name.")});
         }
     });
 
@@ -79,12 +79,12 @@
             }
             if (/^[0-9a-zA-Z_-]+$/.test(e.id)) {
                 add(mark(e, {severity: "warning",
-                    message: "The ID \"" + e.id + "\" has a hyphen. It is accepted, but needs quoting in SQL and breaks hash variables.",
-                    fix: "Use letters, digits and underscores only."}));
+                    message: Engine.t("form.badIdCharacters.hyphen", "The ID \"{0}\" has a hyphen. It is accepted, but needs quoting in SQL and breaks hash variables.", [e.id]),
+                    fix: Engine.t("form.badIdCharacters.hyphen.fix", "Use letters, digits and underscores only.")}));
             } else {
                 add(mark(e, {severity: "error",
-                    message: "The ID \"" + e.id + "\" has characters a column name cannot hold.",
-                    fix: "Use letters, digits and underscores only, with no spaces, dots or accents."}));
+                    message: Engine.t("form.badIdCharacters.other", "The ID \"{0}\" has characters a column name cannot hold.", [e.id]),
+                    fix: Engine.t("form.badIdCharacters.other.fix", "Use letters, digits and underscores only, with no spaces, dots or accents.")}));
             }
         });
     });
@@ -99,12 +99,12 @@
             }
             if (/^[0-9]/.test(e.id)) {
                 add(mark(e, {severity: "warning",
-                    message: "The ID \"" + e.id + "\" starts with a digit, so the platform reads and writes its value under the property name t__" + e.id + " (the column is still c_" + e.id + "). It works, but custom queries and scripts can trip on it.",
-                    fix: "Start the ID with a letter."}));
+                    message: Engine.t("form.rewrittenId.digit", "The ID \"{0}\" starts with a digit, so the platform reads and writes its value under the property name t__{0} (the column is still c_{0}). It works, but custom queries and scripts can trip on it.", [e.id]),
+                    fix: Engine.t("form.rewrittenId.digit.fix", "Start the ID with a letter.")}));
             } else if (RESERVED.indexOf(e.id.toLowerCase()) >= 0) {
                 add(mark(e, {severity: "info",
-                    message: "The ID \"" + e.id + "\" is a reserved word. On DX 9 and later its value is read and written under the property name t__" + e.id + " (the column is still c_" + e.id + ").",
-                    fix: "Use another ID, such as " + e.id + "_value."}));
+                    message: Engine.t("form.rewrittenId.reserved", "The ID \"{0}\" is a reserved word. On DX 9 and later its value is read and written under the property name t__{0} (the column is still c_{0}).", [e.id]),
+                    fix: Engine.t("form.rewrittenId.reserved.fix", "Use another ID, such as {0}_value.", [e.id])}));
             }
         });
     });
@@ -114,8 +114,8 @@
         Engine.walk(data).forEach(function (e) {
             if (stores(e) && e.id.toLowerCase() !== "id" && BUILT_IN.indexOf(e.id.toLowerCase()) >= 0) {
                 add(mark(e, {severity: "info",
-                    message: "The ID \"" + e.id + "\" is the name of a column every table already has (dateCreated, dateModified, createdBy, createdByName, modifiedBy, modifiedByName).",
-                    fix: "Fine to show or set that value; rename the field if you meant a separate one."}));
+                    message: Engine.t("form.builtInColumn", "The ID \"{0}\" is the name of a column every table already has (dateCreated, dateModified, createdBy, createdByName, modifiedBy, modifiedByName).", [e.id]),
+                    fix: Engine.t("form.builtInColumn.fix", "Fine to show or set that value; rename the field if you meant a separate one.")}));
             }
         });
     });
@@ -133,12 +133,12 @@
             var names = Object.keys(byLower[e.id.toLowerCase()].__ids);
             if (names.length > 1) {
                 add(mark(e, {severity: "error",
-                    message: "The ID \"" + e.id + "\" differs only by case from " + names.filter(function (n) {
+                    message: Engine.t("form.caseOnlyDuplicate", "The ID \"{0}\" differs only by case from {1}. On MySQL and MariaDB these are one column.", [e.id, names.filter(function (n) {
                         return n !== e.id;
                     }).map(function (n) {
                         return "\"" + n + "\"";
-                    }).join(", ") + ". On MySQL and MariaDB these are one column.",
-                    fix: "Give each field an ID that differs by more than case."}));
+                    }).join(", ")]),
+                    fix: Engine.t("form.caseOnlyDuplicate.fix", "Give each field an ID that differs by more than case.")}));
             }
         });
     });
@@ -177,9 +177,10 @@
             });
             g.slice(1).forEach(function (e, i) {
                 add(mark(e, {severity: shown ? "warning" : "error",
-                    message: "The ID \"" + id + "\" is used by " + g.length + " fields; this is number " + (i + 2) + ". They write the same column" +
-                            (shown ? ", which is fine only because each sits in a section shown for a different value." : "."),
-                    fix: shown ? "Check that only one of the sections is ever shown at a time." : "Give every field its own ID."}));
+                    message: shown
+                        ? Engine.t("form.duplicateId.shown", "The ID \"{0}\" is used by {1} fields; this is number {2}. They write the same column, which is fine only because each sits in a section shown for a different value.", [id, g.length, i + 2])
+                        : Engine.t("form.duplicateId", "The ID \"{0}\" is used by {1} fields; this is number {2}. They write the same column.", [id, g.length, i + 2]),
+                    fix: shown ? Engine.t("form.duplicateId.shown.fix", "Check that only one of the sections is ever shown at a time.") : Engine.t("form.duplicateId.fix", "Give every field its own ID.")}));
             });
         });
     });
@@ -193,8 +194,8 @@
         Engine.walk(data).forEach(function (e) {
             if (e.id === formId) {
                 add(mark(e, {severity: "warning",
-                    message: "This element has the same ID as the form (\"" + formId + "\"), which makes the page's HTML ids and hash variables ambiguous.",
-                    fix: "Rename the element or the form."}));
+                    message: Engine.t("form.idSameAsForm", "This element has the same ID as the form (\"{0}\"), which makes the page's HTML ids and hash variables ambiguous.", [formId]),
+                    fix: Engine.t("form.idSameAsForm.fix", "Rename the element or the form.")}));
             }
         });
     });
@@ -211,12 +212,12 @@
         });
         if (n > o.columnCountError) {
             add({severity: "error", elementId: "", path: [],
-                message: "The form has " + n + " fields, so its table has about " + n + " columns. More than " + o.columnCountError + " slows loading and saving and nears the database limits.",
-                fix: "Split the form into several forms, or move repeating groups into a grid or subform."});
+                message: Engine.t("form.tooManyColumns.error", "The form has {0} fields, so its table has about {0} columns. More than {1} slows loading and saving and nears the database limits.", [n, o.columnCountError]),
+                fix: Engine.t("form.tooManyColumns.error.fix", "Split the form into several forms, or move repeating groups into a grid or subform.")});
         } else if (n > o.columnCountWarn) {
             add({severity: "warning", elementId: "", path: [],
-                message: "The form has " + n + " fields, so its table has about " + n + " columns; the warning starts at " + o.columnCountWarn + ".",
-                fix: "Consider splitting the form, or moving repeating groups into a grid or subform."});
+                message: Engine.t("form.tooManyColumns.warning", "The form has {0} fields, so its table has about {0} columns; the warning starts at {1}.", [n, o.columnCountWarn]),
+                fix: Engine.t("form.tooManyColumns.warning.fix", "Consider splitting the form, or moving repeating groups into a grid or subform.")});
         }
     });
 

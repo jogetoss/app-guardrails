@@ -148,7 +148,7 @@
     }
 
     function where(code, index) {
-        return " (line " + lineOf(code, index) + ")";
+        return Engine.t("beanshell.where", "(line {0})", [lineOf(code, index)]);
     }
 
     // ---- unclosed database connections ---------------------------------------------------------------------------
@@ -162,6 +162,13 @@
     function afterCall(code, open) {
         var close = matching(code, open, "(", ")");
         return close < 0 ? "" : code.substring(close + 1).replace(/^\s+/, "").charAt(0);
+    }
+
+    /** The translated word for a kind of database resource. */
+    function resourceWord(kind) {
+        return kind === "connection" ? Engine.t("common.word.connection", "connection")
+            : kind === "statement" ? Engine.t("common.word.statement", "statement")
+            : Engine.t("common.word.resultSet", "result set");
     }
 
     function escapeRx(s) {
@@ -225,14 +232,21 @@
                 if (m[3] === "executeQuery" && sources[name] && closedSafely(code, sources[name], blocks)) {
                     continue;
                 }
-                var kind = RESOURCE_WORD[m[3]], line = where(code, m.index + m[0].length);
+                var kind = RESOURCE_WORD[m[3]], line = where(code, m.index + m[0].length), word = resourceWord(kind);
+                var owner = shared.ownerName(info.node);
                 report({severity: "warning",
-                    message: shared.ownerName(info.node) + "BeanShell script in \"" + info.key + "\" opens the " + kind + " \"" + name + "\"" + line + " and does not close it in a finally block. " +
-                        (kind === "connection"
-                            ? "A connection left open never goes back to the pool. Enough of them use up the pool, and then every database call in Joget waits and fails."
-                            : "A " + kind + " left open stays attached to the pooled connection and keeps its rows in memory, so memory grows with every run.") +
-                        " (found by pattern; check the code)",
-                    fix: "Close each " + kind + " in a finally block: finally { if (" + name + " != null) try { " + name + ".close(); } catch (Exception e) {} }. Close the result set, then the statement, then the connection."});
+                    message: kind === "connection"
+                        ? Engine.t("common.beanshellUnclosedConnection.pool",
+                            "{0}BeanShell script in \"{1}\" opens the {2} \"{3}\" {4} and does not close it in a finally block. " +
+                            "A connection left open never goes back to the pool. Enough of them use up the pool, and then every database call in Joget waits and fails." +
+                            " (found by pattern; check the code)", [owner, info.key, word, name, line])
+                        : Engine.t("common.beanshellUnclosedConnection.memory",
+                            "{0}BeanShell script in \"{1}\" opens the {2} \"{3}\" {4} and does not close it in a finally block. " +
+                            "A {2} left open stays attached to the pooled connection and keeps its rows in memory, so memory grows with every run." +
+                            " (found by pattern; check the code)", [owner, info.key, word, name, line]),
+                    fix: Engine.t("common.beanshellUnclosedConnection.fix",
+                        "Close each {0} in a finally block: finally { if ({1} != null) try { {1}.close(); } catch (Exception e) {} }. Close the result set, then the statement, then the connection.",
+                        [word, name])});
             }
         }, options);
     });
@@ -251,37 +265,44 @@
                 return;
             }
             resetReader();
-            var code = stripCode(value), owner = shared.ownerName(info.node), prefix = owner + "BeanShell script in \"" + info.key + "\" ";
+            var code = stripCode(value), owner = shared.ownerName(info.node);
             var m, loopList = loops(code), slowLoop = null, sleeper = /\bThread\s*\.\s*sleep\s*\(/.exec(code);
-            var tail = " It can hold up the page or the workflow until it finishes (found by pattern; check the code).";
+            var tail = Engine.t("common.beanshellLongRunning.tail", "It can hold up the page or the workflow until it finishes (found by pattern; check the code).");
             if (sleeper) {
-                report({severity: "warning", message: prefix + "pauses with Thread.sleep" + where(code, sleeper.index) + "." + tail,
-                    fix: "Do not wait inside the script. Use a deadline or a scheduled job (the Process Builder's deadline, or a Scheduler) for work that has to happen later."});
+                report({severity: "warning", message: Engine.t("common.beanshellLongRunning.sleep", "{0}BeanShell script in \"{1}\" pauses with Thread.sleep {2}. {3}",
+                        [owner, info.key, where(code, sleeper.index), tail]),
+                    fix: Engine.t("common.beanshellLongRunning.sleep.fix", "Do not wait inside the script. Use a deadline or a scheduled job (the Process Builder's deadline, or a Scheduler) for work that has to happen later.")});
             }
             loopList.forEach(function (l) {
                 if (/^\s*(true|1|1\s*==\s*1)\s*$/.test(l.header) || /^\s*;\s*;\s*$/.test(l.header)) {
                     if (!/\b(break|return|throw)\b/.test(l.body) && !/[}]\s*$/.test(code.substring(0, l.index))) {
-                        report({severity: "warning", message: prefix + "has a loop that never ends" + where(code, l.index) + " (no break or return inside it)." + tail,
-                            fix: "Give the loop an end condition, or a break."});
+                        report({severity: "warning", message: Engine.t("common.beanshellLongRunning.endless", "{0}BeanShell script in \"{1}\" has a loop that never ends {2} (no break or return inside it). {3}",
+                                [owner, info.key, where(code, l.index), tail]),
+                            fix: Engine.t("common.beanshellLongRunning.endless.fix", "Give the loop an end condition, or a break.")});
                     }
                 }
                 var bound = l.kind === "for" ? /;[^;]*?\b\w+\s*<=?\s*(\d+)\s*(?:;|$)/.exec(l.header) : null;
                 if (bound && parseInt(bound[1], 10) >= limit) {
-                    report({severity: "warning", message: prefix + "loops up to " + bound[1] + " times" + where(code, l.index) + "." + tail,
-                        fix: "Process in smaller batches, or let the database do the work in one query."});
+                    report({severity: "warning", message: Engine.t("common.beanshellLongRunning.bigLoop", "{0}BeanShell script in \"{1}\" loops up to {2} times {3}. {4}",
+                            [owner, info.key, bound[1], where(code, l.index), tail]),
+                        fix: Engine.t("common.beanshellLongRunning.bigLoop.fix", "Process in smaller batches, or let the database do the work in one query.")});
                 }
                 if (!slowLoop && SLOW_CALL.test(l.body)) {
                     slowLoop = l;
                 }
             });
             if (slowLoop) {
-                report({severity: "warning", message: prefix + "calls the database or another system inside a loop" + where(code, slowLoop.index) + ": one call for every item, so the wait grows with the number of items." + tail,
-                    fix: "Read everything in one query before the loop (use IN or a join), or move the call out of the loop."});
+                report({severity: "warning", message: Engine.t("common.beanshellLongRunning.slowLoop",
+                        "{0}BeanShell script in \"{1}\" calls the database or another system inside a loop {2}: one call for every item, so the wait grows with the number of items. {3}",
+                        [owner, info.key, where(code, slowLoop.index), tail]),
+                    fix: Engine.t("common.beanshellLongRunning.slowLoop.fix", "Read everything in one query before the loop (use IN or a join), or move the call out of the loop.")});
             }
             if (HTTP_CLIENT.test(code) && !TIMEOUT.test(code)) {
                 m = HTTP_CLIENT.exec(code);
-                report({severity: "warning", message: prefix + "calls another system over HTTP" + where(code, m.index) + " without a connect or read timeout, so it can wait for ever if that system does not answer." + tail,
-                    fix: "Set a timeout, for example conn.setConnectTimeout(5000); conn.setReadTimeout(10000);."});
+                report({severity: "warning", message: Engine.t("common.beanshellLongRunning.noTimeout",
+                        "{0}BeanShell script in \"{1}\" calls another system over HTTP {2} without a connect or read timeout, so it can wait for ever if that system does not answer. {3}",
+                        [owner, info.key, where(code, m.index), tail]),
+                    fix: Engine.t("common.beanshellLongRunning.noTimeout.fix", "Set a timeout, for example conn.setConnectTimeout(5000); conn.setReadTimeout(10000);.")});
             }
         }, options);
     });
@@ -299,15 +320,23 @@
             }).length;
             if (lines > max) {
                 report({severity: "warning",
-                    message: shared.ownerName(info.node) + "BeanShell script in \"" + info.key + "\" has " + lines + " lines of code (more than " + max + "). Long scripts are hard to test and to keep.",
-                    fix: "Move the logic into a plugin (or a shared class), and keep the script as a short call."});
+                    message: Engine.t("common.beanshellTooLong", "{0}BeanShell script in \"{1}\" has {2} lines of code (more than {3}). Long scripts are hard to test and to keep.",
+                        [shared.ownerName(info.node), info.key, lines, max]),
+                    fix: Engine.t("common.beanshellTooLong.fix", "Move the logic into a plugin (or a shared class), and keep the script as a short call.")});
             }
         }, options);
     });
 
     // ---- many scripts in one design ------------------------------------------------------------------------------
 
-    var DESIGN_NAME = {form: "form", datalist: "list", userview: "UI", process: "package"};
+    /** The translated name of the kind of design a builder edits. */
+    function designName(builder) {
+        return builder === "form" ? Engine.t("common.tooManyBeanshell.design.form", "form")
+            : builder === "datalist" ? Engine.t("common.tooManyBeanshell.design.list", "list")
+            : builder === "userview" ? Engine.t("common.tooManyBeanshell.design.ui", "UI")
+            : builder === "process" ? Engine.t("common.tooManyBeanshell.design.package", "package")
+            : Engine.t("common.tooManyBeanshell.design.other", "design");
+    }
 
     Engine.registerCommon("common.tooManyBeanshell", function (data, options, add, ctx) {
         var o = Engine.optionsFor("beanshell"), max = o.maxScripts > 0 ? o.maxScripts : 10, count = 0;
@@ -318,8 +347,9 @@
         });
         if (count > max) {
             add({severity: "warning", elementId: "", path: [],
-                message: "This " + (DESIGN_NAME[ctx && ctx.builder] || "design") + " has " + count + " BeanShell scripts (more than " + max + "). Each one runs on the server whenever its part of the app is used, so many of them add up, and they are hard to find and test.",
-                fix: "Merge scripts that do the same job, move shared logic into a plugin, or use a built-in plugin where one fits."});
+                message: Engine.t("common.tooManyBeanshell", "This {0} has {1} BeanShell scripts (more than {2}). Each one runs on the server whenever its part of the app is used, so many of them add up, and they are hard to find and test.",
+                    [designName(ctx && ctx.builder), count, max]),
+                fix: Engine.t("common.tooManyBeanshell.fix", "Merge scripts that do the same job, move shared logic into a plugin, or use a built-in plugin where one fits.")});
         }
     });
 

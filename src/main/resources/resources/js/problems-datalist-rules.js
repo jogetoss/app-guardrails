@@ -48,7 +48,10 @@
         "org.joget.plugin.enterprise.NestedDatalistFormatter": [["listId", "datalists"]],
         "org.joget.apps.form.lib.FormOptionsBinder": [["formDefId", "forms"]]
     };
-    var KIND = {forms: "form", datalists: "list", userviews: "UI"};
+    function kindWord(group) {
+        return group === "forms" ? Engine.t("common.kind.form", "form")
+            : group === "datalists" ? Engine.t("common.kind.list", "list") : Engine.t("common.kind.ui", "UI");
+    }
 
     function str(v) {
         return v === undefined || v === null ? "" : String(v).trim();
@@ -134,8 +137,8 @@
     Engine.register("datalist", "datalist.noBinder", function (data, o, add) {
         if (binderClass(data) === "") {
             add({severity: "warning", elementId: "", path: [],
-                message: "The list has no data source, so it shows no rows.",
-                fix: "Open the list's Source (Binder) and choose one, for example Form Data Binder."});
+                message: Engine.t("datalist.noBinder", "The list has no data source, so it shows no rows."),
+                fix: Engine.t("datalist.noBinder.fix", "Open the list's Source (Binder) and choose one, for example Form Data Binder.")});
         }
     });
 
@@ -147,8 +150,8 @@
         });
         if (binderClass(data) !== "" && items(data).filter(of("columns")).length === 0 && columnKeys.length === 0) {
             add({severity: "warning", elementId: "", path: [],
-                message: "The list has no columns, so its rows show nothing.",
-                fix: "Drag at least one field from the palette into the list."});
+                message: Engine.t("datalist.noColumns", "The list has no columns, so its rows show nothing."),
+                fix: Engine.t("datalist.noColumns.fix", "Drag at least one field from the palette into the list.")});
         }
     });
 
@@ -167,15 +170,16 @@
         cols.forEach(function (e) {
             if (e.id !== "" && byId[e.id] > 1 && e.occurrence > 0) {
                 add(mark(e, {severity: "error",
-                    message: "The column ID \"" + e.id + "\" is used by " + byId[e.id] + " columns; this is number " + (e.occurrence + 1) + ". Permissions, styling and selection apply to one of them only.",
-                    fix: "Remove the copy, or drag the field in again so it gets its own ID."}));
+                    message: Engine.t("datalist.duplicateColumnId", "The column ID \"{0}\" is used by {1} columns; this is number {2}. Permissions, styling and selection apply to one of them only.",
+                        [e.id, byId[e.id], e.occurrence + 1]),
+                    fix: Engine.t("datalist.duplicateColumnId.fix", "Remove the copy, or drag the field in again so it gets its own ID.")}));
             }
         });
         Object.keys(byName).forEach(function (name) {
             byName[name].slice(1).forEach(function (e) {
                 add(mark(e, {severity: "info",
-                    message: "The field \"" + name + "\" is shown in " + byName[name].length + " columns.",
-                    fix: "Remove the extra column, unless the copies are meant to show the value in different formats."}));
+                    message: Engine.t("datalist.duplicateColumnId.field", "The field \"{0}\" is shown in {1} columns.", [name, byName[name].length]),
+                    fix: Engine.t("datalist.duplicateColumnId.field.fix", "Remove the extra column, unless the copies are meant to show the value in different formats.")}));
             });
         });
     });
@@ -187,8 +191,9 @@
         }).length;
         if (visible > o.maxVisibleColumns) {
             add({severity: "warning", elementId: "", path: [],
-                message: "The list shows " + visible + " columns; more than " + o.maxVisibleColumns + " are hard to read and slow to render, especially on mobile.",
-                fix: "Hide the columns that are not needed in the default view, or split the list into focused lists."});
+                message: Engine.t("datalist.tooManyColumns", "The list shows {0} columns; more than {1} are hard to read and slow to render, especially on mobile.",
+                    [visible, o.maxVisibleColumns]),
+                fix: Engine.t("datalist.tooManyColumns.fix", "Hide the columns that are not needed in the default view, or split the list into focused lists.")});
         }
     });
 
@@ -205,8 +210,9 @@
             }
             if (str(obj(type.properties).filterSelection) === "") {
                 add(mark(e, {severity: "info",
-                    message: "The filter \"" + (str(e.node.label) || str(e.node.name)) + "\" can only search \"contains\" (LIKE '%value%'), which scans the whole table. This matters once the table is large.",
-                    fix: "In the filter type, turn on a search option (String or Number) so users can choose \"starts with\" or an exact match."}));
+                    message: Engine.t("datalist.textFilterLike", "The filter \"{0}\" can only search \"contains\" (LIKE '%value%'), which scans the whole table. This matters once the table is large.",
+                        [str(e.node.label) || str(e.node.name)]),
+                    fix: Engine.t("datalist.textFilterLike.fix", "In the filter type, turn on a search option (String or Number) so users can choose \"starts with\" or an exact match.")}));
             }
         });
     });
@@ -237,13 +243,13 @@
             var f = classifySql(sql), label = str(e.node.label) || str(e.node.name) || e.id;
             if (f.unbounded) {
                 add(mark(e, {severity: "warning",
-                    message: "The filter \"" + label + "\" loads its options with a query that has no row limit, so every row becomes an option.",
-                    fix: "Add a WHERE clause that bounds the result. Do not add a LIMIT: it silently drops valid choices. For a large set, use a text field filter instead."}));
+                    message: Engine.t("datalist.unboundedSql", "The filter \"{0}\" loads its options with a query that has no row limit, so every row becomes an option.", [label]),
+                    fix: Engine.t("datalist.unboundedSql.fix", "Add a WHERE clause that bounds the result. Do not add a LIMIT: it silently drops valid choices. For a large set, use a text field filter instead.")}));
             }
             if (f.selectStar) {
                 add(mark(e, {severity: "info",
-                    message: "The filter \"" + label + "\" loads its options with SELECT *, which fetches every column.",
-                    fix: "Select only the value and label columns."}));
+                    message: Engine.t("datalist.unboundedSql.selectStar", "The filter \"{0}\" loads its options with SELECT *, which fetches every column.", [label]),
+                    fix: Engine.t("datalist.unboundedSql.selectStar.fix", "Select only the value and label columns.")}));
             }
         });
     });
@@ -263,9 +269,9 @@
                 if (v === "" || HASH_VAR.test(v) || !known || typeof known !== "object" || (Object.prototype.hasOwnProperty.call(known, v) && known[v])) {
                     return;
                 }
-                var kind = KIND[r[1]], issue = {severity: "error",
-                    message: what + " uses the " + kind + " \"" + v + "\", which is not in this app. The list fails or shows nothing there.",
-                    fix: "Choose an existing " + kind + ", or create the " + kind + " \"" + v + "\"."};
+                var kind = kindWord(r[1]), issue = {severity: "error",
+                    message: Engine.t("datalist.missingTarget", "{0} uses the {1} \"{2}\", which is not in this app. The list fails or shows nothing there.", [what, kind, v]),
+                    fix: Engine.t("datalist.missingTarget.fix", "Choose an existing {0}, or create the {0} \"{1}\".", [kind, v])};
                 if (e) {
                     add(mark(e, issue));
                 } else {
@@ -275,16 +281,20 @@
                 }
             });
         };
-        check(data.binder, null, "The list's data source");
+        check(data.binder, null, Engine.t("datalist.missingTarget.what.binder", "The list's data source"));
         items(data).forEach(function (e) {
             var n = e.node;
             if (e.array === "columns") {
-                check(n.action, e, "The column \"" + columnName(e) + "\"'s action");
-                check(n.format, e, "The column \"" + columnName(e) + "\"'s formatter");
+                check(n.action, e, Engine.t("datalist.missingTarget.what.columnAction", "The column \"{0}\"'s action", [columnName(e)]));
+                check(n.format, e, Engine.t("datalist.missingTarget.what.columnFormat", "The column \"{0}\"'s formatter", [columnName(e)]));
             } else if (e.array === "filters") {
-                check(obj(obj(n.type).properties).optionsBinder, e, "The filter \"" + (str(n.label) || str(n.name) || e.id) + "\"'s options binder");
+                check(obj(obj(n.type).properties).optionsBinder, e,
+                    Engine.t("datalist.missingTarget.what.filterBinder", "The filter \"{0}\"'s options binder", [str(n.label) || str(n.name) || e.id]));
             } else {
-                check(n, e, "The " + (e.array === "rowActions" ? "row action" : "action") + " \"" + (str(obj(n.properties).label) || e.id) + "\"");
+                var label = str(obj(n.properties).label) || e.id;
+                check(n, e, e.array === "rowActions"
+                    ? Engine.t("datalist.missingTarget.what.rowAction", "The row action \"{0}\"", [label])
+                    : Engine.t("datalist.missingTarget.what.action", "The action \"{0}\"", [label]));
             }
         });
     });

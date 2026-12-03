@@ -339,8 +339,9 @@
         });
         if (over > 0) {
             add({severity: "info", elementId: "", path: [], occurrence: 0,
-                message: over + " more issue" + (over === 1 ? "" : "s") + " of this kind are not shown.",
-                fix: "Fix the issues above first, or raise security.maxIssuesPerRule."});
+                message: over === 1 ? Engine.t("security.moreIssues.one", "{0} more issue of this kind are not shown.", [over])
+                        : Engine.t("security.moreIssues.many", "{0} more issues of this kind are not shown.", [over]),
+                fix: Engine.t("security.moreIssues.fix", "Fix the issues above first, or raise security.maxIssuesPerRule.")});
         }
     }
 
@@ -351,7 +352,7 @@
 
     function ownerName(node) {
         var n = simpleName(node);
-        return n ? "The " + n + " " : "The ";
+        return n ? Engine.t("security.owner.named", "The {0} ", [n]) : Engine.t("security.owner.anonymous", "The ");
     }
 
     // ---- 1 hardcoded secrets ------------------------------------------------------------------------------------
@@ -359,16 +360,31 @@
     var CREDENTIAL_NAME = "\\b(?:api[_-]?key|api[_-]?secret|secret[_-]?key|client[_-]?secret" +
             "|access[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key)\\b";
     var CREDENTIAL_ASSIGNMENT = new RegExp(CREDENTIAL_NAME + "\\s*[=:]\\s*[\"']?([A-Za-z0-9][A-Za-z0-9._+/-]{7,})", "gi");
-    // label, pattern, the fixed prefix that may be shown, and which group holds the value (0 = the whole match)
+    function apiKeyName() {
+        return Engine.t("security.secret.apiKey", "API key or secret");
+    }
+    // label (the key of its results), name (its text for the reader), pattern, the fixed prefix that may be shown, and which group holds the value (0 = the whole match)
     var SECRET_PATTERNS = [
-        {label: "PEM private key", rx: /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/g, shown: "-----BEGIN PRIVATE KEY-----", group: -1},
-        {label: "AWS access key id", rx: /\bAKIA[0-9A-Z]{16}\b/g, shown: "AKIA****", group: 0},
-        {label: "Slack token", rx: /\bxox[baprs]-[0-9A-Za-z-]{10,}/g, shown: "xox?-****", group: 0},
-        {label: "JWT-like token", rx: /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\./g, shown: "eyJ****", group: 0},
-        {label: "literal password", rx: /password\s*[=:]\s*['"]([^'"]{6,})['"]/gi, shown: "", group: 1},
-        {label: "GitHub token", rx: /\bghp_[A-Za-z0-9]{30,}\b/g, shown: "ghp_****", group: 0},
-        {label: "API key or secret", rx: CREDENTIAL_ASSIGNMENT, shown: "", group: 1, assignment: true},
-        {label: "API key or secret", rx: new RegExp(CREDENTIAL_NAME + "[\"']\\s*[:,]\\s*[\"']([A-Za-z0-9][A-Za-z0-9._+/-]{7,})", "gi"), shown: "", group: 1}
+        {label: "PEM private key", name: function () {
+                return Engine.t("security.secret.pem", "PEM private key");
+            }, rx: /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/g, shown: "-----BEGIN PRIVATE KEY-----", group: -1},
+        {label: "AWS access key id", name: function () {
+                return Engine.t("security.secret.aws", "AWS access key id");
+            }, rx: /\bAKIA[0-9A-Z]{16}\b/g, shown: "AKIA****", group: 0},
+        {label: "Slack token", name: function () {
+                return Engine.t("security.secret.slack", "Slack token");
+            }, rx: /\bxox[baprs]-[0-9A-Za-z-]{10,}/g, shown: "xox?-****", group: 0},
+        {label: "JWT-like token", name: function () {
+                return Engine.t("security.secret.jwt", "JWT-like token");
+            }, rx: /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\./g, shown: "eyJ****", group: 0},
+        {label: "literal password", name: function () {
+                return Engine.t("security.secret.password", "literal password");
+            }, rx: /password\s*[=:]\s*['"]([^'"]{6,})['"]/gi, shown: "", group: 1},
+        {label: "GitHub token", name: function () {
+                return Engine.t("security.secret.github", "GitHub token");
+            }, rx: /\bghp_[A-Za-z0-9]{30,}\b/g, shown: "ghp_****", group: 0},
+        {label: "API key or secret", name: apiKeyName, rx: CREDENTIAL_ASSIGNMENT, shown: "", group: 1, assignment: true},
+        {label: "API key or secret", name: apiKeyName, rx: new RegExp(CREDENTIAL_NAME + "[\"']\\s*[:,]\\s*[\"']([A-Za-z0-9][A-Za-z0-9._+/-]{7,})", "gi"), shown: "", group: 1}
     ];
     // a request header or parameter that holds a credential (App Review JsonToolRule)
     var CREDENTIAL_HEADER = /^(apikey|api[_-]key|authorization|x-api-key|token|secret|password|passwd|bearer|access[_-]?token|client[_-]?secret)$/i;
@@ -431,16 +447,18 @@
                         continue;
                     }
                     found[k] = true;
-                    var what = p.label + (p.shown ? " (" + p.shown + ")" : "");
+                    var what = p.shown ? Engine.t("security.secret.withShown", "{0} ({1})", [p.name(), p.shown]) : p.name();
                     report(browser ? {severity: "error",
-                        message: ownerName(info.node) + "property \"" + info.key + "\" has a " + what +
+                        message: Engine.t("security.hardcodedSecret.browser", "{0}property \"{1}\" has a {2}" +
                                 " written into JavaScript that is sent to the browser. Anyone who opens the page can read it.",
-                        fix: "Remove it from the page and make the call that needs it on the server, for example from a process tool. " +
-                                "A #sysVariable.NAME# reference does not help here: Joget fills it in before the page is sent. Rotate the exposed value."}
+                                [ownerName(info.node), info.key, what]),
+                        fix: Engine.t("security.hardcodedSecret.browser.fix", "Remove it from the page and make the call that needs it on the server, for example from a process tool. " +
+                                "A #sysVariable.NAME# reference does not help here: Joget fills it in before the page is sent. Rotate the exposed value.")}
                         : {severity: "error",
-                        message: ownerName(info.node) + "property \"" + info.key + "\" has a " + what +
+                        message: Engine.t("security.hardcodedSecret", "{0}property \"{1}\" has a {2}" +
                                 " typed in as text. Anyone who can see the app design or an export can read it.",
-                        fix: "Store it as a System Variable (Settings) and use #sysVariable.NAME# here, then rotate the exposed value."});
+                                [ownerName(info.node), info.key, what]),
+                        fix: Engine.t("security.hardcodedSecret.fix", "Store it as a System Variable (Settings) and use #sysVariable.NAME# here, then rotate the exposed value.")});
                 }
             });
             // a request header or parameter row {name, value} whose name is a credential and whose value is a literal
@@ -451,8 +469,9 @@
                 if (name !== "" && CREDENTIAL_HEADER.test(name) && literal.length >= 8 && !placeholder(literal) &&
                         !/\s/.test(literal) && !found["API key or secret"]) {
                     report({severity: "error",
-                        message: ownerName(info.node) + "request header or parameter \"" + name + "\" holds a credential typed in as text.",
-                        fix: "Store it as a System Variable (Settings) and use #sysVariable.NAME# as the value, then rotate the exposed value."});
+                        message: Engine.t("security.hardcodedSecret.header", "{0}request header or parameter \"{1}\" holds a credential typed in as text.",
+                                [ownerName(info.node), name]),
+                        fix: Engine.t("security.hardcodedSecret.header.fix", "Store it as a System Variable (Settings) and use #sysVariable.NAME# as the value, then rotate the exposed value.")});
                 }
             }
         }, options);
@@ -481,24 +500,33 @@
                 if (source === "constant" || has(h.formats, "noescape")) {
                     return; // ?noescape is security.noescape's
                 }
-                var where = ownerName(info.node) + "SQL in \"" + info.key + "\"";
-                var severity = source === "url" ? "error" : "warning";
-                var who = source === "url" ? " Anyone can set it with a link." : "";
+                var owner = ownerName(info.node), isUrl = source === "url";
+                var severity = isUrl ? "error" : "warning";
                 if (!has(h.formats, "sql")) {
                     if (insideSqlQuotes(value, h.index)) {
                         // joget 8.2 and 9.2 builds from #2271 escape this by default; older builds do not
                         report({severity: source === "url" ? "warning" : "info",
-                            message: where + " uses " + h.text + " inside quotes without ?sql. Newer builds (8.2 and 9.2 from the default-escaping change) escape it for you; older builds do not, and a quote in the value can change the query.",
-                            fix: "Add ?sql (" + h.text.replace(/(\?[^#]*)?#$/, "?sql#") + ") so it is safe on every build."});
+                            message: Engine.t("security.sqlHashVariable.inQuotes", "{0}SQL in \"{1}\" uses {2} inside quotes without ?sql. Newer builds (8.2 and 9.2 from the default-escaping change) escape it for you; older builds do not, and a quote in the value can change the query.",
+                                    [owner, info.key, h.text]),
+                            fix: Engine.t("security.sqlHashVariable.inQuotes.fix", "Add ?sql ({0}) so it is safe on every build.",
+                                    [h.text.replace(/(\?[^#]*)?#$/, "?sql#")])});
                     } else {
                         report({severity: severity,
-                            message: where + " uses " + h.text + " outside quotes. No escaping can protect that: a value such as 1 OR 1=1 changes the query." + who,
-                            fix: "Put the hash variable inside single quotes with ?sql ('" + h.text.replace(/(\?[^#]*)?#$/, "?sql#") + "'), or pass the value as a statement parameter."});
+                            message: isUrl ? Engine.t("security.sqlHashVariable.outsideQuotes.url", "{0}SQL in \"{1}\" uses {2} outside quotes. No escaping can protect that: a value such as 1 OR 1=1 changes the query. Anyone can set it with a link.",
+                                    [owner, info.key, h.text])
+                                    : Engine.t("security.sqlHashVariable.outsideQuotes", "{0}SQL in \"{1}\" uses {2} outside quotes. No escaping can protect that: a value such as 1 OR 1=1 changes the query.",
+                                    [owner, info.key, h.text]),
+                            fix: Engine.t("security.sqlHashVariable.outsideQuotes.fix", "Put the hash variable inside single quotes with ?sql ('{0}'), or pass the value as a statement parameter.",
+                                    [h.text.replace(/(\?[^#]*)?#$/, "?sql#")])});
                     }
                 } else if (!insideSqlQuotes(value, h.index)) {
                     report({severity: severity,
-                        message: where + " uses " + h.text + " outside quotes. ?sql only escapes quotes, so a value such as 1 OR 1=1 still changes the query." + who,
-                        fix: "Put the hash variable inside single quotes ('" + h.text + "'), or pass the value as a statement parameter."});
+                        message: isUrl ? Engine.t("security.sqlHashVariable.sqlOutsideQuotes.url", "{0}SQL in \"{1}\" uses {2} outside quotes. ?sql only escapes quotes, so a value such as 1 OR 1=1 still changes the query. Anyone can set it with a link.",
+                                [owner, info.key, h.text])
+                                : Engine.t("security.sqlHashVariable.sqlOutsideQuotes", "{0}SQL in \"{1}\" uses {2} outside quotes. ?sql only escapes quotes, so a value such as 1 OR 1=1 still changes the query.",
+                                [owner, info.key, h.text]),
+                        fix: Engine.t("security.sqlHashVariable.sqlOutsideQuotes.fix", "Put the hash variable inside single quotes ('{0}'), or pass the value as a statement parameter.",
+                                [h.text])});
                 }
             });
         }, options);
@@ -523,6 +551,21 @@
         return false;
     }
 
+    /** The message for a visitor-supplied hash variable in JavaScript; one whole sentence per context and source. */
+    function browserHashMessage(owner, key, text, context, fromUrl) {
+        var args = [owner, key, text];
+        if (context === "comment") {
+            return fromUrl ? Engine.t("security.htmlHashVariable.js.comment.url", "{0}\"{1}\" puts {2} into JavaScript (in a comment) without ?javascript. Its value comes from the page address, so anyone can set it with a link, and a quote in it can run code in the browser.", args)
+                    : Engine.t("security.htmlHashVariable.js.comment", "{0}\"{1}\" puts {2} into JavaScript (in a comment) without ?javascript. Its value comes from saved form or process data, and a quote in it can run code in the browser.", args);
+        }
+        if (context === "template") {
+            return fromUrl ? Engine.t("security.htmlHashVariable.js.template.url", "{0}\"{1}\" puts {2} into JavaScript (in a backtick string) without ?javascript. Its value comes from the page address, so anyone can set it with a link, and a quote in it can run code in the browser.", args)
+                    : Engine.t("security.htmlHashVariable.js.template", "{0}\"{1}\" puts {2} into JavaScript (in a backtick string) without ?javascript. Its value comes from saved form or process data, and a quote in it can run code in the browser.", args);
+        }
+        return fromUrl ? Engine.t("security.htmlHashVariable.js.url", "{0}\"{1}\" puts {2} into JavaScript without ?javascript. Its value comes from the page address, so anyone can set it with a link, and a quote in it can run code in the browser.", args)
+                : Engine.t("security.htmlHashVariable.js", "{0}\"{1}\" puts {2} into JavaScript without ?javascript. Its value comes from saved form or process data, and a quote in it can run code in the browser.", args);
+    }
+
     Engine.registerCommon("security.htmlHashVariable", function (data, options, add) {
         scan(data, add, function (value, info, report) {
             if (isScriptKey(info.key)) {
@@ -538,8 +581,10 @@
                         return;
                     }
                     report({severity: "warning",
-                        message: ownerName(info.node) + "HTML message uses " + h.text + " without ?html. The value can add links, images or broken markup to the email.",
-                        fix: "Add ?html (" + h.text.replace(/(\?[^#]*)?#$/, "?html#") + ") so the value is shown as text."});
+                        message: Engine.t("security.htmlHashVariable.email", "{0}HTML message uses {1} without ?html. The value can add links, images or broken markup to the email.",
+                                [ownerName(info.node), h.text]),
+                        fix: Engine.t("security.htmlHashVariable.email.fix", "Add ?html ({0}) so the value is shown as text.",
+                                [h.text.replace(/(\?[^#]*)?#$/, "?html#")])});
                 });
             }
             // b) JavaScript sent to the browser
@@ -566,16 +611,12 @@
                     if (holds(formats, context, span.attribute)) {
                         continue;
                     }
-                    var why = source === "url" ? "comes from the page address, so anyone can set it with a link"
-                            : "comes from saved form or process data";
                     report({severity: source === "url" ? "error" : "warning",
-                        message: ownerName(info.node) + "\"" + info.key + "\" puts " + m[0] + " into JavaScript" +
-                                (context === "comment" ? " (in a comment)" : context === "template" ? " (in a backtick string)" : "") +
-                                " without ?javascript. Its value " + why + ", and a quote in it can run code in the browser.",
-                        fix: context === "comment" ? "Delete the commented-out code: a line break or */ in the value ends the comment."
-                                : context === "template" ? "Move the value into a quoted string with ?javascript: no escape protects a backtick string."
-                                : span.attribute ? "Put it inside a quoted string with ?javascript;html, e.g. '#requestParam.id?javascript;html#'."
-                                : "Put it inside a quoted string with ?javascript, e.g. '#requestParam.id?javascript#'."});
+                        message: browserHashMessage(ownerName(info.node), info.key, m[0], context, source === "url"),
+                        fix: context === "comment" ? Engine.t("security.htmlHashVariable.js.comment.fix", "Delete the commented-out code: a line break or */ in the value ends the comment.")
+                                : context === "template" ? Engine.t("security.htmlHashVariable.js.template.fix", "Move the value into a quoted string with ?javascript: no escape protects a backtick string.")
+                                : span.attribute ? Engine.t("security.htmlHashVariable.js.attribute.fix", "Put it inside a quoted string with ?javascript;html, e.g. '#requestParam.id?javascript;html#'.")
+                                : Engine.t("security.htmlHashVariable.js.fix", "Put it inside a quoted string with ?javascript, e.g. '#requestParam.id?javascript#'.")});
                 }
             });
         }, options);
@@ -594,14 +635,19 @@
                 if (source === "constant") {
                     return;
                 }
-                var effect = isSqlKey(info.key) ? "so a quote in the value can change the query"
-                        : isScriptKey(info.key) ? "so a quote in the value can end a string and run code"
-                        : "so the value can add markup or script to the page";
-                report({severity: source === "url" ? "error" : "warning",
-                    message: ownerName(info.node) + "\"" + info.key + "\" uses " + h.text + ", which turns off Joget's escaping, " +
-                            effect + "." + (source === "url" ? " Anyone can set the value with a link." : ""),
-                    fix: "Use the escape for where the value goes instead (" + (isSqlKey(info.key) ? "?sql" : isScriptKey(info.key) ? "?java" : "?html, ?javascript or ?url") +
-                            "). If ?noescape is needed, note why in the plugin's description."});
+                var args = [ownerName(info.node), info.key, h.text], url = source === "url", fix;
+                var message = isSqlKey(info.key)
+                        ? (url ? Engine.t("security.noescape.sql.url", "{0}\"{1}\" uses {2}, which turns off Joget's escaping, so a quote in the value can change the query. Anyone can set the value with a link.", args)
+                                : Engine.t("security.noescape.sql", "{0}\"{1}\" uses {2}, which turns off Joget's escaping, so a quote in the value can change the query.", args))
+                        : isScriptKey(info.key)
+                        ? (url ? Engine.t("security.noescape.script.url", "{0}\"{1}\" uses {2}, which turns off Joget's escaping, so a quote in the value can end a string and run code. Anyone can set the value with a link.", args)
+                                : Engine.t("security.noescape.script", "{0}\"{1}\" uses {2}, which turns off Joget's escaping, so a quote in the value can end a string and run code.", args))
+                        : (url ? Engine.t("security.noescape.page.url", "{0}\"{1}\" uses {2}, which turns off Joget's escaping, so the value can add markup or script to the page. Anyone can set the value with a link.", args)
+                                : Engine.t("security.noescape.page", "{0}\"{1}\" uses {2}, which turns off Joget's escaping, so the value can add markup or script to the page.", args));
+                fix = isSqlKey(info.key) ? Engine.t("security.noescape.sql.fix", "Use the escape for where the value goes instead (?sql). If ?noescape is needed, note why in the plugin's description.")
+                        : isScriptKey(info.key) ? Engine.t("security.noescape.script.fix", "Use the escape for where the value goes instead (?java). If ?noescape is needed, note why in the plugin's description.")
+                        : Engine.t("security.noescape.page.fix", "Use the escape for where the value goes instead (?html, ?javascript or ?url). If ?noescape is needed, note why in the plugin's description.");
+                report({severity: url ? "error" : "warning", message: message, fix: fix});
             });
         }, options);
     });
@@ -622,8 +668,9 @@
                 return;
             }
             report({severity: "warning",
-                message: ownerName(info.node) + "\"" + info.key + "\" calls a plain http:// address. The request and the reply travel unencrypted.",
-                fix: "Use an https:// address."});
+                message: Engine.t("security.plainHttp", "{0}\"{1}\" calls a plain http:// address. The request and the reply travel unencrypted.",
+                        [ownerName(info.node), info.key]),
+                fix: Engine.t("security.plainHttp.fix", "Use an https:// address.")});
         }, options);
     });
 
@@ -650,19 +697,21 @@
             var code = script ? value : browser.map(function (s) {
                 return value.substring(s.start, s.end);
             }).join("\n");
-            var lang = script ? "BeanShell script" : "JavaScript";
+            var lang = script ? Engine.t("security.lang.beanshell", "BeanShell script") : Engine.t("security.lang.javascript", "JavaScript");
             if (script && EXEC.test(code)) {
                 report({severity: "warning",
-                    message: ownerName(info.node) + lang + " in \"" + info.key + "\" runs operating-system commands (Runtime.exec or ProcessBuilder).",
-                    fix: "Remove the command if it is not needed. If it is, never build it from user input, and use a fixed command with fixed arguments."});
+                    message: Engine.t("security.scriptRisk.exec", "{0}{1} in \"{2}\" runs operating-system commands (Runtime.exec or ProcessBuilder).",
+                            [ownerName(info.node), lang, info.key]),
+                    fix: Engine.t("security.scriptRisk.exec.fix", "Remove the command if it is not needed. If it is, never build it from user input, and use a fixed command with fixed arguments.")});
             }
             var m;
             EVAL_CALL.lastIndex = 0;
             while ((m = EVAL_CALL.exec(code)) !== null) {
                 if (REQUEST_INPUT.test(m[1])) {
                     report({severity: "error",
-                        message: ownerName(info.node) + lang + " in \"" + info.key + "\" evaluates input from the request as code (found by pattern; check the code).",
-                        fix: "Never evaluate request input. Parse the value (JSON.parse, Integer.parseInt) or compare it to a fixed list."});
+                        message: Engine.t("security.scriptRisk.eval", "{0}{1} in \"{2}\" evaluates input from the request as code (found by pattern; check the code).",
+                                [ownerName(info.node), lang, info.key]),
+                        fix: Engine.t("security.scriptRisk.eval.fix", "Never evaluate request input. Parse the value (JSON.parse, Integer.parseInt) or compare it to a fixed list.")});
                     break;
                 }
             }
@@ -670,8 +719,9 @@
                 return SQL_STRING_CONCAT.test(st) && /request\s*\.\s*getParameter(?:Values)?\s*\(/.test(st);
             })) {
                 report({severity: "error",
-                    message: ownerName(info.node) + lang + " in \"" + info.key + "\" builds SQL by adding request parameters to the text (found by pattern; check the code).",
-                    fix: "Use a PreparedStatement with ? placeholders and setString for each value."});
+                    message: Engine.t("security.scriptRisk.sqlConcat", "{0}{1} in \"{2}\" builds SQL by adding request parameters to the text (found by pattern; check the code).",
+                            [ownerName(info.node), lang, info.key]),
+                    fix: Engine.t("security.scriptRisk.sqlConcat.fix", "Use a PreparedStatement with ? placeholders and setString for each value.")});
             }
             if (script) {
                 SCRIPT_HASH_VAR.lastIndex = 0;
@@ -688,13 +738,17 @@
                         return f.indexOf("decimal") === 0;
                     })) {
                         report({severity: "error",
-                            message: ownerName(info.node) + "BeanShell script in \"" + info.key + "\" places " + m[0] + " directly in the code. Anyone can set it with a link, and the value runs as code.",
-                            fix: "Put it inside a quoted string with ?java (\"" + m[0].replace(/(\?[^#]*)?#$/, "?java#") + "\"), then convert it, e.g. Integer.parseInt(...)."});
+                            message: Engine.t("security.scriptRisk.bare", "{0}BeanShell script in \"{1}\" places {2} directly in the code. Anyone can set it with a link, and the value runs as code.",
+                                    [ownerName(info.node), info.key, m[0]]),
+                            fix: Engine.t("security.scriptRisk.bare.fix", "Put it inside a quoted string with ?java (\"{0}\"), then convert it, e.g. Integer.parseInt(...).",
+                                    [m[0].replace(/(\?[^#]*)?#$/, "?java#")])});
                     } else if (context === "quoted" && !escapes(formatsOf(m[0].slice(1, -1)))) {
                         // any escape chosen by the developer is taken as deliberate
                         report({severity: /^#request/.test(m[0]) ? "warning" : "info",
-                            message: ownerName(info.node) + "BeanShell script in \"" + info.key + "\" places " + m[0] + " in a string without ?java. Newer builds (8.2 and 9.2 from the default-escaping change) escape it for you; older builds do not, and a quote in the value can end the string and run code.",
-                            fix: "Add ?java (" + m[0].replace(/(\?[^#]*)?#$/, "?java#") + ")."});
+                            message: Engine.t("security.scriptRisk.quoted", "{0}BeanShell script in \"{1}\" places {2} in a string without ?java. Newer builds (8.2 and 9.2 from the default-escaping change) escape it for you; older builds do not, and a quote in the value can end the string and run code.",
+                                    [ownerName(info.node), info.key, m[0]]),
+                            fix: Engine.t("security.scriptRisk.quoted.fix", "Add ?java ({0}).",
+                                    [m[0].replace(/(\?[^#]*)?#$/, "?java#")])});
                     }
                 }
             }

@@ -48,6 +48,22 @@
 
         options: {},
 
+        /** Translations by key, set by the page from the plugin's message bundle; empty means the built-in English. */
+        messages: {},
+
+        setMessages: function (map) {
+            Engine.messages = map && typeof map === "object" ? map : {};
+        },
+
+        /** The text for a key in the reader's language. `english` is the built-in text and the fallback; {0}, {1}...
+            in it are replaced by args. An empty translation is honoured (a language with no article drops "The "). Every key must also be in messages/appGuardrails.properties (a test checks). */
+        t: function (key, english, args) {
+            var m = Engine.messages[key], text = typeof m === "string" ? m : english;
+            return args ? text.replace(/\{(\d+)\}/g, function (all, i) {
+                return Number(i) < args.length ? String(args[i]) : all;
+            }) : text;
+        },
+
         configure: function (overrides) {
             Object.keys(overrides || {}).forEach(function (b) {
                 Engine.options[b] = Object.assign({}, Engine.options[b], overrides[b]);
@@ -153,7 +169,7 @@
                 } catch (e) {
                     // a broken rule must never hide the others or break the builder
                     found.push({builder: builder, ruleId: rule.id, severity: "info", path: [],
-                        message: "The check " + rule.id + " could not run: " + (e && e.message || e)});
+                        message: Engine.t("engine.ruleFailed", "The check {0} could not run: {1}", [rule.id, e && e.message || e])});
                 }
             });
             found.forEach(function (issue, i) {

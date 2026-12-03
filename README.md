@@ -19,7 +19,7 @@ Report Builder has its own Problems panel and is not covered.
 
 ## What it checks
 
-Severity: **error** will break or lose data, **warning** is likely a mistake, **info** is a suggestion. The badge counts
+Severity: **error** will break or lose data, **warning** is likely a mistake, **info** is a suggestion. The toolbar button is an icon: it turns amber for warnings and red (with a different shape) for errors, and its tooltip gives the counts. The counts cover
 errors and warnings; suggestions are listed under their own heading in the panel. Only errors and warnings are marked on
 the canvas.
 
@@ -145,10 +145,22 @@ The thresholds are in `BuilderProblems.defaults` (`problems-engine.js`) and in t
 with `BuilderProblems.configure({form: {columnCountWarn: 80, columnCountError: 150}})`.
 The BeanShell limits are `BuilderProblems.configure({beanshell: {maxLines: 100, loopCountLimit: 1000000, maxScripts: 10}})`.
 
+## Languages
+
+The button, the panel and every message follow the console language. Shipped: Arabic, Hungarian, Korean, Malay, Thai,
+Simplified Chinese and Traditional Chinese (the languages the console itself ships); any other language shows English.
+The texts are in `src/main/resources/messages/appGuardrails_<locale>.properties`. To add a language, copy
+`appGuardrails.properties` to `appGuardrails_<locale>.properties` (for example `_ja`), translate the values (keep every `{0}`, `{1}`;
+write non-ASCII as `\uXXXX`), and run the tests, which check keys, placeholders and encoding. A key left out shows English.
+Only the displayed text is translated: rule ids, settings and the `BuilderProblems.configure` options stay English.
+
 ## Development
 
 - Rules are plain JavaScript in `src/main/resources/resources/js/` and register with `BuilderProblems.register`
   (one builder) or `BuilderProblems.registerCommon` (every builder).
+- Messages: each text is written once, in the script, as `Engine.t("rule.key", "English with {0}", [args])` (`BuilderProblems.t` in `problems-ui.js`).
+  `node scripts/messages.js` regenerates `appGuardrails.properties` from those calls; run it after adding or changing one.
+  A new message needs a translation in each language file, or it shows English there.
 - Tests: `node --test src/test/js/*.test.js` (run it before `mvn package`; Maven does not run them)
 - Build: `mvn package` (Java 11 target).
 - Install the jar from `target/` in the plugin manager.

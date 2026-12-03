@@ -1,15 +1,19 @@
-#bp-btn { position: relative; color: #2b3440; }
-#bp-btn .bp-count { margin-left: 4px; padding: 0 6px; border-radius: 9px; background: #d98a00; color: #fff; font-size: 11px; line-height: 16px; }
-#bp-btn.bp-has-errors .bp-count { background: #c62828; }
+#bp-btn { position: relative; }
+#bp-btn.bp-has-problems i { color: #b45309; }
+#bp-btn.bp-has-errors i { color: #c62828; }
+body[builder-theme='dark'] #bp-btn.bp-has-problems i { color: #ffb74d; }
+body[builder-theme='dark'] #bp-btn.bp-has-errors i { color: #ff8a80; }
 #bp-panel { font-size: 13px; line-height: 1.4; position: fixed; z-index: 100000; width: 420px; max-width: calc(100vw - 16px); overflow: auto; box-sizing: border-box;
     background: #fff; color: #222; border: 1px solid #d0d4d9; border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
 #bp-panel ul { list-style: none; margin: 0; padding: 4px; }
-#bp-panel li button { display: flex; gap: 8px; align-items: flex-start; width: 100%; padding: 8px; border: 0; background: none; border-radius: 4px; cursor: pointer; }
-#bp-panel li button:hover:not(:disabled) { background: #f2f4f7; }
-#bp-panel li button:disabled { cursor: default; }
+#bp-panel .bp-row { display: flex; font: inherit; color: inherit; box-shadow: none; margin: 0; text-align: start; gap: 8px; align-items: flex-start; width: 100%; padding: 8px; border: 0; background: none; border-radius: 4px; cursor: pointer; }
+#bp-panel button.bp-row:hover { background: #f2f4f7; }
+#bp-panel div.bp-row { cursor: default; }
+#bp-panel button.bp-row:focus-visible, #bp-panel:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+#bp-panel .bp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #bp-panel li i { font-size: 18px; flex: none; margin-top: 2px; }
 #bp-panel .bp-error { color: #c62828; }
-#bp-panel .bp-warning { color: #d98a00; }
+#bp-panel .bp-warning { color: #b45309; }
 #bp-panel li span { display: block; min-width: 0; overflow-wrap: anywhere; }
 #bp-panel li small { display: block; color: #6b7280; }
 #bp-panel li b { display: block; font-weight: 600; }
@@ -18,4 +22,11 @@
 #bp-panel .bp-info { color: #4b6cb7; }
 #bp-panel .bp-tips { border-top: 1px solid #e5e7eb; margin-top: 4px; }
 #bp-panel .bp-tips summary { cursor: pointer; padding: 8px 12px; color: #4b5563; }
-#bp-panel li button { text-align: start; }
+body[builder-theme='dark'] #bp-panel { background: #1f2430; color: #e5e7eb; border-color: #3a4150; }
+body[builder-theme='dark'] #bp-panel button.bp-row:hover { background: #2a3040; }
+body[builder-theme='dark'] #bp-panel li small, body[builder-theme='dark'] #bp-panel li em, body[builder-theme='dark'] #bp-panel .bp-tips summary { color: #aab2c0; }
+body[builder-theme='dark'] #bp-panel .bp-tips { border-color: #3a4150; }
+body[builder-theme='dark'] #bp-panel .bp-error { color: #ff8a80; }
+body[builder-theme='dark'] #bp-panel .bp-warning { color: #ffb74d; }
+body[builder-theme='dark'] #bp-panel .bp-info { color: #8fb0ff; }
+body[builder-theme='dark'] #bp-panel button.bp-row:focus-visible, body[builder-theme='dark'] #bp-panel:focus-visible { outline-color: #8fb0ff; }

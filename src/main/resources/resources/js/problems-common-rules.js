@@ -216,7 +216,7 @@
 
     function describe(ctx, entry) {
         var label = paletteLabel(ctx, entry.node.className), id = idOf(entry.node);
-        return label + (id !== "" ? " \"" + id + "\"" : "");
+        return id !== "" ? Engine.t("common.describe", "{0} \"{1}\"", [label, id]) : label;
     }
 
     /*
@@ -256,9 +256,10 @@
             }
             var id = idOf(e.node);
             add(issueFor(e, {severity: "error",
-                message: "The plugin " + cls + (id !== "" ? " (used by \"" + id + "\")" : "") +
-                        " is not installed, so this element cannot load or run.",
-                fix: "Install the plugin from the Marketplace or the plugin manager, or remove the element."}));
+                message: id !== "" ?
+                        Engine.t("common.missingPlugin", "The plugin {0} (used by \"{1}\") is not installed, so this element cannot load or run.", [cls, id]) :
+                        Engine.t("common.missingPlugin.noId", "The plugin {0} is not installed, so this element cannot load or run.", [cls]),
+                fix: Engine.t("common.missingPlugin.fix", "Install the plugin from the Marketplace or the plugin manager, or remove the element.")}));
         });
     });
 
@@ -660,11 +661,12 @@
                 var what = describe(ctx, e);
                 if (!e.topLevel) {
                     var holder = scopeOf(ctx, e.parent).byName[e.holderKey].prop;
-                    what = paletteLabel(ctx, e.node.className) + " (" + settingLabel(holder) + ") of " + describe(ctx, e.editorRoot);
+                    what = Engine.t("common.requiredEmpty.nested", "{0} ({1}) of {2}",
+                        [paletteLabel(ctx, e.node.className), settingLabel(holder), describe(ctx, e.editorRoot)]);
                 }
                 add(issueFor(e, {severity: "warning",
-                    message: "The setting \"" + settingLabel(prop) + "\" of " + what + " is required but empty.",
-                    fix: "Open the properties of " + describe(ctx, e.editorRoot) + " and fill in \"" + settingLabel(prop) + "\"."}));
+                    message: Engine.t("common.requiredEmpty", "The setting \"{0}\" of {1} is required but empty.", [settingLabel(prop), what]),
+                    fix: Engine.t("common.requiredEmpty.fix", "Open the properties of {0} and fill in \"{1}\".", [describe(ctx, e.editorRoot), settingLabel(prop)])}));
             });
         });
     });

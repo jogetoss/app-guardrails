@@ -50,7 +50,9 @@
         "org.joget.apps.form.lib.FormOptionsBinder": [["formDefId", "forms"]],
         "org.joget.plugin.enterprise.MultirowFormBinder": [["formDefId", "forms"]]
     };
-    var KIND = {forms: "form", datalists: "list"};
+    function kindWord(group) {
+        return group === "forms" ? Engine.t("common.kind.form", "form") : Engine.t("common.kind.list", "list");
+    }
 
     function str(v) {
         return v === undefined || v === null ? "" : String(v).trim();
@@ -85,8 +87,8 @@
             var p = props(e.node);
             if (str(p.maxSize) === "" && str(p.fileType) === "") {
                 add(mark(e, {severity: "warning",
-                    message: "The upload field \"" + e.id + "\" accepts files of any size and any type.",
-                    fix: "Set a Maximum File Size (for example 10240 KB) or a File Type list (for example .pdf;.docx;.jpg;.png)."}));
+                    message: Engine.t("form.uploadUnrestricted", "The upload field \"{0}\" accepts files of any size and any type.", [e.id]),
+                    fix: Engine.t("form.uploadUnrestricted.fix", "Set a Maximum File Size (for example 10240 KB) or a File Type list (for example .pdf;.docx;.jpg;.png).")}));
             }
         });
     });
@@ -100,8 +102,8 @@
             var p = props(e.node), n = optionCount(p);
             if (binderClass(p.optionsBinder) === "" && n >= o.inlineOptionsWarn) {
                 add(mark(e, {severity: "info",
-                    message: "The field \"" + e.id + "\" has " + n + " options typed into the form. They must be edited in every form that repeats them.",
-                    fix: "Keep the options in a reference form and load them with an Options Binder."}));
+                    message: Engine.t("form.inlineOptionsNoBinder", "The field \"{0}\" has {1} options typed into the form. They must be edited in every form that repeats them.", [e.id, n]),
+                    fix: Engine.t("form.inlineOptionsNoBinder.fix", "Keep the options in a reference form and load them with an Options Binder.")}));
             }
         });
     });
@@ -115,8 +117,8 @@
             var p = props(e.node);
             if (binderClass(p.optionsBinder) === "" && optionCount(p) === 0) {
                 add(mark(e, {severity: "warning",
-                    message: "The field \"" + (e.id || e.simpleName) + "\" has no options and no options binder, so it shows nothing to choose.",
-                    fix: "Add options, or choose an Options Binder."}));
+                    message: Engine.t("form.noOptions", "The field \"{0}\" has no options and no options binder, so it shows nothing to choose.", [e.id || e.simpleName]),
+                    fix: Engine.t("form.noOptions.fix", "Add options, or choose an Options Binder.")}));
             }
         });
     });
@@ -126,8 +128,8 @@
         var table = str(props(data).tableName);
         if (table !== "" && !SNAKE.test(table)) {
             add({severity: "info", elementId: "", path: [],
-                message: "The table name \"" + table + "\" is not snake_case (lowercase words joined by underscores). Databases treat table-name case differently, so mixed case can break on another server.",
-                fix: "Use lowercase letters, digits and underscores, for example \"" + snake(table) + "\". Renaming a table does not move its data."});
+                message: Engine.t("form.namingConvention.table", "The table name \"{0}\" is not snake_case (lowercase words joined by underscores). Databases treat table-name case differently, so mixed case can break on another server.", [table]),
+                fix: Engine.t("form.namingConvention.table.fix", "Use lowercase letters, digits and underscores, for example \"{0}\". Renaming a table does not move its data.", [snake(table)])});
         }
         Engine.walk(data).forEach(function (e) {
             // sections and columns hold no data; ids with spaces, dots or hyphens are already form.badIdCharacters
@@ -136,8 +138,8 @@
             }
             if (!SNAKE.test(e.id)) {
                 add(mark(e, {severity: "info",
-                    message: "The ID \"" + e.id + "\" is not snake_case (lowercase words joined by underscores). Hash variables, scripts and reports refer to it by exact case.",
-                    fix: "Use \"" + snake(e.id) + "\" if nothing refers to this field yet. Renaming a field does not move its data."}));
+                    message: Engine.t("form.namingConvention", "The ID \"{0}\" is not snake_case (lowercase words joined by underscores). Hash variables, scripts and reports refer to it by exact case.", [e.id]),
+                    fix: Engine.t("form.namingConvention.fix", "Use \"{0}\" if nothing refers to this field yet. Renaming a field does not move its data.", [snake(e.id)])}));
             }
         });
     });
@@ -159,25 +161,27 @@
                 if (v === "" || HASH_VAR.test(v) || !known || typeof known !== "object" || (Object.prototype.hasOwnProperty.call(known, v) && known[v])) {
                     return;
                 }
-                var kind = KIND[r[1]];
+                var kind = kindWord(r[1]);
                 add({severity: "error", elementId: entry ? entry.id : "", path: entry ? entry.path : [],
                     occurrence: entry ? entry.occurrence : 0,
-                    message: what + " uses the " + kind + " \"" + v + "\", which is not in this app. It fails when the form opens.",
-                    fix: "Choose an existing " + kind + ", or create the " + kind + " \"" + v + "\"."});
+                    message: Engine.t("form.missingTarget", "{0} uses the {1} \"{2}\", which is not in this app. It fails when the form opens.", [what, kind, v]),
+                    fix: Engine.t("form.missingTarget.fix", "Choose an existing {0}, or create the {0} \"{1}\".", [kind, v])});
             });
         };
         var binders = function (p, entry, owner) {
-            [["optionsBinder", "options binder"], ["loadBinder", "load binder"], ["storeBinder", "store binder"]].forEach(function (slot) {
-                var b = p[slot[0]];
+            ["optionsBinder", "loadBinder", "storeBinder"].forEach(function (slot) {
+                var b = p[slot];
                 var refs = BINDER_REFS[binderClass(b)];
                 if (refs) {
-                    check(refs, props(b), entry, owner + "'s " + slot[1]);
+                    check(refs, props(b), entry, slot === "optionsBinder" ? Engine.t("form.missingTarget.what.optionsBinder", "{0}'s options binder", [owner])
+                        : slot === "loadBinder" ? Engine.t("form.missingTarget.what.loadBinder", "{0}'s load binder", [owner])
+                            : Engine.t("form.missingTarget.what.storeBinder", "{0}'s store binder", [owner]));
                 }
             });
         };
-        binders(props(data), null, "The form");
+        binders(props(data), null, Engine.t("form.missingTarget.what.form", "The form"));
         Engine.walk(data).forEach(function (e) {
-            var p = props(e.node), name = "The " + e.simpleName + " \"" + e.id + "\"";
+            var p = props(e.node), name = Engine.t("form.missingTarget.what.element", "The {0} \"{1}\"", [e.simpleName, e.id]);
             check(ELEMENT_REFS[e.className], p, e, name);
             binders(p, e, name);
         });

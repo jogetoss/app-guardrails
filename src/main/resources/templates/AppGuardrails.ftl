@@ -18,6 +18,7 @@
             $("#bp-tools, #bp-panel").remove();
             return;
         }
+        window.BuilderProblemsMessages = ${messagesJson};
         loadCSS(base + "css/problems.css");
         var chain = ["problems-engine", "problems-common-rules", "problems-security-rules", "problems-beanshell-rules"];
         if (type === "form") {
@@ -28,6 +29,7 @@
         chain.push("problems-ui");
         var next = function () {
             if (chain.length === 0) {
+                BuilderProblems.setMessages(window.BuilderProblemsMessages);
                 BuilderProblemsUI.init(type);
                 return;
             }
