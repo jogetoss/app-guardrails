@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const Engine = require("../../main/resources/resources/js/problems-engine.js");
 require("../../main/resources/resources/js/problems-common-rules.js");
+require("../../main/resources/resources/js/problems-security-rules.js");
 
 const FORM = "org.joget.apps.form.model.Form";
 const SECTION = "org.joget.apps.form.model.Section";
@@ -440,4 +441,21 @@ test("odd input does not throw", () => {
     assert.doesNotThrow(() => run({elements: [null, 5, {className: PLUG, properties: null}, {className: PLUG, properties: {id: "a"}}]}, palette));
     assert.deepStrictEqual(run({elements: [{className: PLUG, properties: {id: "a"}}]}, palette).filter((i) => i.severity === "info"), []);
     assert.deepStrictEqual(run(form([el(PLUG, {})]), {[PLUG]: {propertyOptions: "not an array"}}).filter((i) => i.severity === "info"), []);
+});
+
+test("AI Agent Builder: the tools, prompts and model of a real definition are found, and issues point at them", () => {
+    const data = {properties: {id: "AI-1"}, agent: {llm: {className: "org.joget.ai.agent.lib.OpenAiLlm", properties: {id: "llm1", apiKey: "ghp_abcdefghijklmnopqrstuvwxyz0123456789"}}},
+        tasks: [{properties: {id: "t1", label: "First"}, prompt: [{className: "org.joget.ai.agent.lib.TextPrompt", properties: {id: "p1"}}],
+            tool: [{className: "org.joget.ai.agent.lib.FormTool", properties: {id: "tool1", token: "ghp_abcdefghijklmnopqrstuvwxyz0123456789"}}], enhancer: []}]};
+    const found = Engine.check("agent", data, null, {palette: null, lookup: null}).filter((i) => i.ruleId === "security.hardcodedSecret");
+    assert.deepStrictEqual(found.map((i) => i.elementId).sort(), ["llm1", "tool1"]);
+});
+
+test("Report Builder: the rules read the elements in the parts of the page and point at them", () => {
+    const T = "org.joget.rbuilder.lib.";
+    const data = {properties: {id: "r1"}, header: {elements: []}, footer: {elements: []},
+        body: {elements: [{className: T + "MapReportElement", properties: {id: "m1", apikey: "ghp_abcdefghijklmnopqrstuvwxyz0123456789"}}]}};
+    const found = Engine.check("report", data, null, {palette: null, lookup: null}).filter((i) => i.ruleId === "security.hardcodedSecret");
+    assert.strictEqual(found.length, 1);
+    assert.strictEqual(found[0].elementId, "m1");
 });

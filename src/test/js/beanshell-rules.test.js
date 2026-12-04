@@ -174,3 +174,24 @@ test("only BeanShell plugins count: a script key on another plugin (custom JavaS
     const hits = Engine.check("form", form).filter((i) => /beanshell|tooManyBeanshell/i.test(i.ruleId));
     assert.deepStrictEqual(hits, []);
 });
+
+// ---- the Code Builder keeps the script at the root of its definition ------------------------------------------------
+
+test("Code Builder: a beanshell script is checked as BeanShell; a script of another language is not", () => {
+    const leak = "Connection con = ds.getConnection();\ncon.commit();";
+    const bsh = Engine.check("code", {properties: {id: "cs-1"}, type: "beanshell", script: leak}).filter((i) => i.ruleId === "common.beanshellUnclosedConnection");
+    assert.strictEqual(bsh.length, 1);
+    assert.match(bsh[0].message, /connection "con" \(line 1\)/);
+    const js = Engine.check("code", {properties: {id: "cs-2"}, type: "javascript", script: leak}).filter((i) => i.ruleId === "common.beanshellUnclosedConnection");
+    assert.deepStrictEqual(js, []);
+});
+
+test("Code Builder: a script in another language is checked for secrets only, with no BeanShell advice", () => {
+    const security = (type, script) => Engine.check("code", {properties: {id: "cs-1"}, type: type, script: script}).map((i) => i.ruleId);
+    assert.deepStrictEqual(security("javascript", "var id = '#requestParam.id#';"), []);
+    assert.deepStrictEqual(security("sql", "select * from t where a = '#requestParam.a?noescape#'"), []);
+    assert.deepStrictEqual(security("text", "Runtime.getRuntime().exec(x) and #requestParam.q#"), []);
+    assert.deepStrictEqual(security("javascript", "var t = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';"), ["security.hardcodedSecret"]);
+    assert.ok(security("beanshell", "Runtime.getRuntime().exec(request.getParameter(\"c\"));").indexOf("security.scriptRisk") >= 0);
+    assert.deepStrictEqual(security(undefined, "Runtime.getRuntime().exec(x);").filter((r) => r === "common.beanshellUnclosedConnection"), []);
+});

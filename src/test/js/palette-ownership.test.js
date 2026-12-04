@@ -50,3 +50,11 @@ test("form: a missing element is still reported", () => {
         {className: "com.example.GoneField", properties: {id: "a"}}]};
     assert.deepStrictEqual(missing("form", form, {"x.Y": {}}).map((i) => i.elementId), ["a"]);
 });
+
+test("API Builder: an element whose plugin is gone is reported; installed ones and the root are not", () => {
+    const api = {className: "org.joget.api.model.ApiDefinition", properties: {id: "API-1"}, elements: [
+        {className: "org.joget.api.lib.FormAPI", properties: {id: "e1"}},
+        {className: "com.example.GoneApi", properties: {id: "e2"}}]};
+    const found = missing("api", api, {"org.joget.api.lib.FormAPI": {label: "Form"}});
+    assert.deepStrictEqual(found.map((i) => i.elementId), ["e2"]);
+});

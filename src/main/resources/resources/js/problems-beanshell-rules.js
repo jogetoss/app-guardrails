@@ -31,8 +31,15 @@
 
     /** A BeanShell property: a script key (as AppUtil reads them) on a BeanShell plugin, the way the App Composer's own
      *  BeanShell overview decides. Keys of other plugins ("customJavaScript" on a CustomHTML) are not BeanShell. */
-    function isBeanshell(key, node) {
-        return shared.isScriptKey(key) && !!node && typeof node.className === "string" && /beanshell/i.test(node.className);
+    function isBeanshell(key, node, info, data) {
+        if (!shared.isScriptKey(key)) {
+            return false;
+        }
+        // the Code Builder's definition is the script itself: {type: "beanshell", script: "..."}
+        if (!node && info && info.path.length === 1 && key === "script" && data && data.type === "beanshell") {
+            return true;
+        }
+        return !!node && typeof node.className === "string" && /beanshell/i.test(node.className);
     }
 
     // ---- reading the code ----------------------------------------------------------------------------------------
@@ -198,7 +205,7 @@
 
     Engine.registerCommon("common.beanshellUnclosedConnection", function (data, options, add) {
         shared.scan(data, add, function (value, info, report) {
-            if (!isBeanshell(info.key, info.node)) {
+            if (!isBeanshell(info.key, info.node, info, data)) {
                 return;
             }
             resetReader();
@@ -261,7 +268,7 @@
     Engine.registerCommon("common.beanshellLongRunning", function (data, options, add) {
         var limit = options.loopCountLimit > 0 ? options.loopCountLimit : 1000000;
         shared.scan(data, add, function (value, info, report) {
-            if (!isBeanshell(info.key, info.node)) {
+            if (!isBeanshell(info.key, info.node, info, data)) {
                 return;
             }
             resetReader();
@@ -312,7 +319,7 @@
     Engine.registerCommon("common.beanshellTooLong", function (data, options, add) {
         var o = Engine.optionsFor("beanshell"), max = o.maxLines > 0 ? o.maxLines : 100;
         shared.scan(data, add, function (value, info, report) {
-            if (!isBeanshell(info.key, info.node)) {
+            if (!isBeanshell(info.key, info.node, info, data)) {
                 return;
             }
             var lines = stripCode(value).split("\n").filter(function (l) {
@@ -341,7 +348,7 @@
     Engine.registerCommon("common.tooManyBeanshell", function (data, options, add, ctx) {
         var o = Engine.optionsFor("beanshell"), max = o.maxScripts > 0 ? o.maxScripts : 10, count = 0;
         Engine.walkStrings(data, function (value, info) {
-            if (isBeanshell(info.key, info.node) && value.trim() !== "") {
+            if (isBeanshell(info.key, info.node, info, data) && value.trim() !== "") {
                 count++;
             }
         });

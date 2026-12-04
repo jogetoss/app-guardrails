@@ -237,6 +237,10 @@
         if (builder === "userview") {
             return loc.length === 4 && loc[0] === "categories" && loc[2] === "menus";
         }
+        if (builder === "api") {
+            // the API Builder's palette lists every API plugin that is installed, and the definition keeps them in elements
+            return loc.length === 2 && loc[0] === "elements" && typeof loc[1] === "number";
+        }
         return false;
     }
 

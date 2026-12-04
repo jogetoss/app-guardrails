@@ -11,13 +11,15 @@ if (typeof BuilderProblemsUI !== "undefined" && BuilderProblemsUI && typeof Buil
     BuilderProblemsUI.remove();
 }
 var BuilderProblemsUI = {
-    TYPES: ["form", "datalist", "userview", "process", "app"],
+    TYPES: ["form", "datalist", "userview", "process", "app", "api", "agent", "code", "theme"],
     /* what a whole-definition issue belongs to */
     whole: function (builder) {
         return {
             form: BuilderProblems.t("ui.whole.form", "Form"), datalist: BuilderProblems.t("ui.whole.datalist", "List"),
             userview: BuilderProblems.t("ui.whole.userview", "UI"), process: BuilderProblems.t("ui.whole.process", "Package"),
-            app: BuilderProblems.t("ui.whole.app", "App")
+            app: BuilderProblems.t("ui.whole.app", "App"), api: BuilderProblems.t("ui.whole.api", "API"),
+            agent: BuilderProblems.t("ui.whole.agent", "AI Agent"), code: BuilderProblems.t("ui.whole.code", "Code"),
+            theme: BuilderProblems.t("ui.whole.theme", "Theme")
         }[builder] || "";
     },
     builder: "form",
@@ -632,6 +634,17 @@ var BuilderProblemsUI = {
     show: function (p) {
         var self = BuilderProblemsUI, B = CustomBuilder.Builder, cur = self.currentProcess();
         var nine = typeof ProcessBuilder !== "undefined" && typeof ProcessBuilder.selectElementById === "function";
+        // the API Builder draws its own canvas (not in the frame): its elements are the ones with the id, and its edit button opens the settings
+        if (self.builder === "api" && p.elementId) {
+            var found = document.getElementById(p.elementId);
+            // only an element of the API canvas that has been drawn (one whose plugin is missing is not)
+            var apiEl = $(found && found.dom && $(found).closest("#builder_canvas").length ? found : []);
+            if (apiEl.length && typeof ApiBuilder !== "undefined" && typeof ApiBuilder.showProperties === "function") {
+                apiEl[0].scrollIntoView({block: "center"});
+                ApiBuilder.showProperties(apiEl);
+            }
+            return;
+        }
         var select = function () {
             var el = self.find(p);
             if (!el.length) {

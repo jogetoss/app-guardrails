@@ -345,6 +345,15 @@
         }
     }
 
+    /**
+     * The Code Builder keeps one script at the root of its definition, in a language it names ({type, script}). Only a
+     * BeanShell script gets the code rules; a script in another language is checked for secrets and nothing else,
+     * because the BeanShell and hash-variable advice would be wrong for it.
+     */
+    function foreignCode(data, info) {
+        return !info.node && info.path.length === 1 && info.key === "script" && typeof data.type === "string" && data.type !== "beanshell";
+    }
+
     /** A plugin password property as the builder holds it: encrypted (%%%%...%%%%) or masked (****SECURE_VALUE****-n). */
     function isProtected(value) {
         return value.indexOf("%%%%") >= 0 || value.indexOf("****SECURE_VALUE****") >= 0;
@@ -492,6 +501,9 @@
 
     Engine.registerCommon("security.sqlHashVariable", function (data, options, add) {
         scan(data, add, function (value, info, report) {
+            if (foreignCode(data, info)) {
+                return;
+            }
             if (!sqlText(info.key, value, info.node)) {
                 return;
             }
@@ -568,6 +580,9 @@
 
     Engine.registerCommon("security.htmlHashVariable", function (data, options, add) {
         scan(data, add, function (value, info, report) {
+            if (foreignCode(data, info)) {
+                return;
+            }
             if (isScriptKey(info.key)) {
                 return; // BeanShell runs on the server: security.scriptRisk reads it
             }
@@ -626,6 +641,9 @@
 
     Engine.registerCommon("security.noescape", function (data, options, add) {
         scan(data, add, function (value, info, report) {
+            if (foreignCode(data, info)) {
+                return;
+            }
             hashVars(value).forEach(function (h) {
                 // combined with an escaping format, ?noescape changes nothing
                 if (!has(h.formats, "noescape") || escapes(h.formats)) {
@@ -662,6 +680,9 @@
 
     Engine.registerCommon("security.plainHttp", function (data, options, add) {
         scan(data, add, function (value, info, report) {
+            if (foreignCode(data, info)) {
+                return;
+            }
             var v = value.trim();
             if (!/^http:\/\//i.test(v) || LOCAL_HOST.test(v) || NOT_CONNECTION_KEY.test(String(info.key)) ||
                     isScriptKey(info.key) || !CONNECTS.test(simpleName(info.node))) {
@@ -689,6 +710,9 @@
 
     Engine.registerCommon("security.scriptRisk", function (data, options, add) {
         scan(data, add, function (value, info, report) {
+            if (foreignCode(data, info)) {
+                return;
+            }
             var script = isScriptKey(info.key);
             var browser = codeSpans(info.key, value);
             if (!script && browser.length === 0) {

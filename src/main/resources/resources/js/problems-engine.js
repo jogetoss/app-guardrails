@@ -190,7 +190,7 @@
          */
         walk: function (data) {
             var list = [], seen = {};
-            var visit = function (elements, path) {
+            var visit = function (elements, path, kinds) {
                 if (!Array.isArray(elements)) {
                     return;
                 }
@@ -209,9 +209,26 @@
                     }
                     list.push(entry);
                     visit(node.elements, p);
+                    // the AI Agent Builder's tasks hold their prompts, tools and enhancers in lists of their own
+                    (kinds || []).forEach(function (k) {
+                        visit(node[k], p.concat(k), kinds);
+                    });
                 });
             };
             visit(data.elements, []);
+            // the Report Builder keeps its elements in the parts of the page
+            ["header", "body", "footer", "firstFooter"].forEach(function (k) {
+                if (data[k] && typeof data[k] === "object") {
+                    visit(data[k].elements, [k]);
+                }
+            });
+            // the AI Agent Builder keeps its tasks beside the agent, and the agent's own model and prompt under "agent"
+            visit(data.tasks, ["tasks"], ["prompt", "tool", "enhancer"]);
+            if (data.agent && typeof data.agent === "object") {
+                ["llm", "prompt"].forEach(function (k) {
+                    visit([].concat(data.agent[k] || []), ["agent", k]);
+                });
+            }
             return list;
         }
     };

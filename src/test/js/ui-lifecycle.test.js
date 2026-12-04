@@ -277,3 +277,25 @@ test("init trusts the builder that is showing, not the type its template capture
     s.UI.init("form");
     assert.strictEqual(s.UI.builder, "app");
 });
+
+test("the builder types are the same in the template and in the UI, and every one has a name for whole-definition rows", () => {
+    const fs = require("fs"), path = require("path");
+    const ftl = fs.readFileSync(path.join(__dirname, "../../main/resources/templates/AppGuardrails.ftl"), "utf8");
+    const listed = JSON.parse(/if \(!rulesOnly && (\[[^\]]*\])\.indexOf\(type\) < 0\)/.exec(ftl)[1]);
+    const s = sandbox();
+    assert.strictEqual(JSON.stringify(listed.slice().sort()), JSON.stringify(s.UI.TYPES.slice().sort()));
+    s.ctx.BuilderProblems.t = (key, english) => english;
+    s.UI.TYPES.forEach((t) => assert.notStrictEqual(s.UI.whole(t), "", t));
+    // the page address names the builder before the console has set its type
+    assert.match(ftl, /\\\/cbuilder\\\/\(api\|agent\|code\|theme\|report\)\\\/design/);
+});
+
+test("API Builder: an issue for an element that was never drawn (a missing plugin) opens nothing and does not throw", () => {
+    const s = sandbox();
+    s.UI.builder = "api";
+    const opened = [];
+    s.ctx.ApiBuilder = {showProperties: (el) => opened.push(el)};
+    s.ctx.document.getElementById = () => null;
+    s.UI.show({elementId: "gone", ruleId: "common.missingPlugin"});
+    assert.strictEqual(opened.length, 0);
+});

@@ -12,7 +12,7 @@ import org.joget.apps.app.service.AppUtil;
 import org.joget.plugin.base.PluginManager;
 
 /**
- * Adds a Problems button to the form, list, UI and process builders. The checks run in the browser (resources/js), on the definition being edited,
+ * Adds a Problems button to the form, list, UI, process, API, AI Agent, code and theme builders and the App Composer. The checks run in the browser (resources/js), on the definition being edited,
  * so this class only injects the script that loads them.
  */
 public class AppGuardrails extends UiHtmlInjectorPluginAbstract {

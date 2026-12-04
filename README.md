@@ -3,7 +3,7 @@
 Guardrails for app builders (GitLab jw-community #1719): warns developers, while they build, about things that cause errors, security holes or poor performance. Internally the checks are called problems, so the toolbar button, `BuilderProblems` script object and `bp-` CSS ids keep that name.
 
 Shows what to fix, and where, while you edit a builder. A **Problems** button in the toolbar of the Form, List, UI
-and Process builders lists the issues in the definition you are editing. Click an issue to select the element.
+and Process builders (and the API, AI Agent, Code and Theme builders, see below) lists the issues in the definition you are editing. Click an issue to select the element.
 Elements with an issue get a marker on the canvas. The list updates 250 ms after each change, and after a load, undo, redo or switching to another item.
 
 On DX 9 the Process Builder draws its own canvas: its issues are listed and clicking one selects the element through the
@@ -15,7 +15,7 @@ builders' own pickers use), when the builder opens and when you open the panel, 
 be checked.
 
 Requires Joget DX 8.2 or later. One jar for all lines: it imports `javax.servlet`, which DX 9 migrates on install.
-Report Builder has its own Problems panel and is not covered.
+Report Builder keeps its own Problems button and panel (page break outside the Body, empty Columns and so on). App Guardrails adds no button there: it loads its general rules, and the Report Builder shows their findings in its own list (secrets, hash variables in HTML, risky script), in the same colours and icons.
 
 ## What it checks
 
@@ -134,10 +134,23 @@ Notes on the settings: a later `configure` call for the same builder replaces th
 always wins over `disabledRules`; a setting does not persist across page loads, so call `configure` from a script that
 loads with the builder.
 
+### API, AI Agent, Code and Theme builders
+
+These builders get the rules that apply to every builder (the table at the top), and nothing builder-specific yet.
+
+| Builder | What is checked |
+|---|---|
+| API Builder | Every API element: a plugin that is not installed (error), required settings left empty, secrets, plain `http://`. Clicking an issue opens that element's settings (not for a missing plugin: that element is not drawn) |
+| AI Agent Builder | Tasks and the tools, prompts and services in them: required settings left empty, secrets, plain `http://`. Clicking an issue selects the element on the canvas. A setting of the agent itself (such as the model's API key) is listed but not clickable |
+| Code Builder | The script. When the language is BeanShell it gets the BeanShell rules (unclosed connections, long running, too long) with the line number, and the risky-code checks; a script in any other language is checked for secrets only. The rows are not clickable |
+| Theme Builder | Secrets typed into the theme. There is little else to check in a theme |
+
+Elements are not marked on the canvas of the API Builder, which draws its own. The API, AI Agent and Code builders are
+Marketplace plugins; the checks apply wherever they are installed.
+
 ### Not covered yet
 
-Forms that share a table, a changed field ID on a form that already has data, the API, Code, AI Agent, Email Template and
-Theme builders (no Problems button there yet). A server-side "Check app" is not needed for the BeanShell count, which reads the App Composer's own scan.
+Forms that share a table, a changed field ID on a form that already has data, and the Email Template builder. A server-side "Check app" is not needed for the BeanShell count, which reads the App Composer's own scan.
 
 ## Settings
 
