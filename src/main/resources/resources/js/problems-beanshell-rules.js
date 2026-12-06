@@ -266,7 +266,7 @@
     var TIMEOUT = /setConnectTimeout|setReadTimeout|setSocketTimeout|setConnectionRequestTimeout|RequestConfig|\bTimeout\b|setTimeout/;
 
     Engine.registerCommon("common.beanshellLongRunning", function (data, options, add) {
-        var limit = options.loopCountLimit > 0 ? options.loopCountLimit : 1000000;
+        var limit = Engine.optionsFor("beanshell").loopCountLimit > 0 ? Engine.optionsFor("beanshell").loopCountLimit : 1000000;
         shared.scan(data, add, function (value, info, report) {
             if (!isBeanshell(info.key, info.node, info, data)) {
                 return;

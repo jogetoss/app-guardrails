@@ -27,6 +27,8 @@
             BuilderProblemsUI.remove();
         }
         window.BuilderProblemsMessages = ${messagesJson};
+        // what the administrator saved under Manage Plugins > App Guardrails > Configure
+        window.BuilderProblemsSettings = ${settingsJson};
         if (!rulesOnly) {
             loadCSS(base + "css/problems.css");
         }
@@ -42,6 +44,7 @@
         var next = function () {
             if (chain.length === 0) {
                 BuilderProblems.setMessages(window.BuilderProblemsMessages);
+                BuilderProblems.applySettings(window.BuilderProblemsSettings);
                 if (rulesOnly) {
                     // the Report Builder asks for the rules on every change: ask once now that they are here
                     if (CustomBuilder.builderType === "report" && typeof ReportBuilder !== "undefined" && typeof ReportBuilder.refreshProblems === "function") {

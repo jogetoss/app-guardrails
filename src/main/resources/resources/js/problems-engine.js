@@ -70,6 +70,15 @@
             });
         },
 
+        /** Applies the saved Configure settings in place of the ones applied before, so a value cleared since then is cleared too. */
+        applySettings: function (settings) {
+            (Engine.applied || []).forEach(function (b) {
+                delete Engine.options[b];
+            });
+            Engine.configure(settings);
+            Engine.applied = Object.keys(settings || {});
+        },
+
         optionsFor: function (builder) {
             var out = {}, off = [], on = [];
             // "*" holds what applies to every builder, then the builder's own settings win

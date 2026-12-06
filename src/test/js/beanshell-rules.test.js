@@ -195,3 +195,13 @@ test("Code Builder: a script in another language is checked for secrets only, wi
     assert.ok(security("beanshell", "Runtime.getRuntime().exec(request.getParameter(\"c\"));").indexOf("security.scriptRisk") >= 0);
     assert.deepStrictEqual(security(undefined, "Runtime.getRuntime().exec(x);").filter((r) => r === "common.beanshellUnclosedConnection"), []);
 });
+
+test("long running: the loop count limit can be changed under beanshell", () => {
+    Engine.configure({beanshell: {loopCountLimit: 100}});
+    try {
+        assert.strictEqual(run("for (int i = 0; i < 5000; i++) { x(); }", "beanshellLongRunning").length, 1);
+    } finally {
+        Engine.options.beanshell = {};
+    }
+    assert.deepStrictEqual(run("for (int i = 0; i < 5000; i++) { x(); }", "beanshellLongRunning"), []);
+});
