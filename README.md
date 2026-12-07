@@ -14,6 +14,8 @@ server while you edit. The only requests are three reads of the app's form, list
 builders' own pickers use), when the builder opens and when you open the panel, so references to other definitions can
 be checked.
 
+An element with a generated ID (a UUID, as most UI menus have) is listed by its Custom ID, or else its label, and the full ID shows when you hover over the name.
+
 Requires Joget DX 8.2 or later (the Configure form needs an 8.2 build from 25 March 2025 or newer, where `SystemConfigurablePlugin` was added). One jar for all lines: it imports `javax.servlet`, which DX 9 migrates on install.
 Report Builder keeps its own Problems button and panel (page break outside the Body, empty Columns and so on). App Guardrails adds no button there: it loads its general rules, and the Report Builder shows their findings in its own list (secrets, hash variables in HTML, risky script), in the same colours and icons.
 

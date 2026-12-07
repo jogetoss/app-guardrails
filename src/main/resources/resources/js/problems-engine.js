@@ -181,6 +181,7 @@
                         message: Engine.t("engine.ruleFailed", "The check {0} could not run: {1}", [rule.id, e && e.message || e])});
                 }
             });
+            Engine.nameIssues(data, found);
             found.forEach(function (issue, i) {
                 issue._i = i;
             });
@@ -191,6 +192,64 @@
                 delete issue._i;
             });
             return found;
+        },
+
+        /**
+         * A readable name for an element: its id, unless the id is a generated one (a UUID, or "category-<uuid>"), then
+         * its custom id, label, name or title, whichever is set. Falls back to the id.
+         */
+        displayName: function (node) {
+            var props = node && node.properties || {}, id = props.id === undefined || props.id === null ? "" : String(props.id);
+            if (id !== "" && !Engine.isGeneratedId(id)) {
+                return id;
+            }
+            var keys = ["customId", "label", "name", "title"], i, v;
+            for (i = 0; i < keys.length; i++) {
+                v = props[keys[i]];
+                if (typeof v === "string") {
+                    v = v.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").replace(/\s*\*\s*$/, "").trim();
+                    if (v !== "" && v.indexOf("#") < 0) {
+                        return v.length > 40 ? v.substring(0, 39) + "\u2026" : v;
+                    }
+                }
+            }
+            return id;
+        },
+
+        isGeneratedId: function (id) {
+            return /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(String(id));
+        },
+
+        /** Sets issue.elementName (the readable name) on each issue whose element has a generated id. */
+        nameIssues: function (data, issues) {
+            var names = null;
+            issues.forEach(function (issue) {
+                if (!issue.elementId || !Engine.isGeneratedId(issue.elementId)) {
+                    return;
+                }
+                if (names === null) {
+                    names = {};
+                    var seen = 0, visit = function (v, depth) {
+                        if (!v || typeof v !== "object" || depth > 40 || ++seen > 200000) {
+                            return;
+                        }
+                        if (!Array.isArray(v) && v.properties && v.properties.id !== undefined && v.properties.id !== null) {
+                            var k = String(v.properties.id);
+                            if (names[k] === undefined) {
+                                names[k] = Engine.displayName(v);
+                            }
+                        }
+                        Object.keys(v).forEach(function (k) {
+                            visit(v[k], depth + 1);
+                        });
+                    };
+                    visit(data, 0);
+                }
+                var n = names[String(issue.elementId)];
+                if (n && n !== issue.elementId) {
+                    issue.elementName = n;
+                }
+            });
         },
 
         /**

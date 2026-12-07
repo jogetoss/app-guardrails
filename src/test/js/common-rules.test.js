@@ -459,3 +459,16 @@ test("Report Builder: the rules read the elements in the parts of the page and p
     assert.strictEqual(found.length, 1);
     assert.strictEqual(found[0].elementId, "m1");
 });
+
+test("an element with a generated id is named by its custom id or label", () => {
+    const Engine = require("../../main/resources/resources/js/problems-engine.js");
+    const id = "5f1c2d3e-1111-4222-8333-944455556666";
+    assert.strictEqual(Engine.displayName({properties: {id, customId: "approve", label: "Approve"}}), "approve");
+    assert.strictEqual(Engine.displayName({properties: {id, label: "<b>Approve</b> *"}}), "Approve");
+    assert.strictEqual(Engine.displayName({properties: {id: "name"}}), "name");
+    assert.strictEqual(Engine.displayName({properties: {id}}), id);
+    const issues = [{elementId: id}, {elementId: "plain"}];
+    Engine.nameIssues({categories: [{properties: {id: "category-" + id, label: "Main"}, menus: [{properties: {id, label: "Orders"}}]}]}, issues);
+    assert.strictEqual(issues[0].elementName, "Orders");
+    assert.strictEqual(issues[1].elementName, undefined);
+});

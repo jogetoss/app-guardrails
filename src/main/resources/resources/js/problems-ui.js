@@ -336,7 +336,7 @@ var BuilderProblemsUI = {
         self.mark(todo);
         // redraw only when the list changed, so an open panel keeps its scroll position and focus while you edit
         var sig = JSON.stringify(self.list.map(function (i) {
-            return [i.ruleId, i.severity, i.processId, i.elementId, i.occurrence, i.message, i.fix];
+            return [i.ruleId, i.severity, i.processId, i.elementId, i.elementName, i.occurrence, i.message, i.fix];
         }));
         if ($("#bp-panel").length) {
             self.bindFrame();
@@ -546,8 +546,8 @@ var BuilderProblemsUI = {
         var icon = {error: "la-times-circle bp-error", warning: "la-exclamation-circle bp-warning"}[p.severity] || "la-info-circle bp-info";
         li.find("i").addClass(icon);
         // whole-definition issues have no element: name what they belong to
-        var where = (p.processId ? p.processId + " / " : "") + (p.elementId ? p.elementId : self.whole(self.builder));
-        li.find("small").text(where);
+        var where = (p.processId ? p.processId + " / " : "") + (p.elementId ? (p.elementName || p.elementId) : self.whole(self.builder));
+        li.find("small").text(where).attr("title", p.elementName ? p.elementId : null);
         li.find("b").text(p.message).prepend($('<span class="bp-sr"></span>').text(
                 p.severity === "error" ? BuilderProblems.t("ui.severity.error", "Error: ")
                 : p.severity === "warning" ? BuilderProblems.t("ui.severity.warning", "Warning: ") : BuilderProblems.t("ui.severity.info", "Suggestion: ")));
@@ -567,7 +567,7 @@ var BuilderProblemsUI = {
         var focused = $(active).closest("#bp-panel").length ? (active.tagName === "SUMMARY" ? "summary" : $(active).data("bpKey")) : null;
         pop.empty();
         self.drawnSig = JSON.stringify(self.list.map(function (i) {
-            return [i.ruleId, i.severity, i.processId, i.elementId, i.occurrence, i.message, i.fix];
+            return [i.ruleId, i.severity, i.processId, i.elementId, i.elementName, i.occurrence, i.message, i.fix];
         }));
         var todo = self.actionable(self.list), tips = self.list.filter(function (i) {
             return todo.indexOf(i) < 0;

@@ -215,7 +215,7 @@
     }
 
     function describe(ctx, entry) {
-        var label = paletteLabel(ctx, entry.node.className), id = idOf(entry.node);
+        var label = paletteLabel(ctx, entry.node.className), id = Engine.displayName(entry.node);
         return id !== "" ? Engine.t("common.describe", "{0} \"{1}\"", [label, id]) : label;
     }
 
