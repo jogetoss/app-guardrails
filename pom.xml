@@ -4,7 +4,7 @@
     <groupId>org.joget.marketplace.guardrails</groupId>
     <artifactId>app-guardrails</artifactId>
     <packaging>bundle</packaging>
-    <version>8.2-SNAPSHOT</version>
+    <version>8.2.0-ALPHA</version>
     <name>app-guardrails</name>
     <url>http://www.joget.org</url>
     <build>

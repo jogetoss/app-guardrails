@@ -26,7 +26,7 @@ public class AppGuardrails extends UiHtmlInjectorPluginAbstract implements Syste
 
     @Override
     public String getVersion() {
-        return "8.2-SNAPSHOT";
+        return "8.2.0-ALPHA";
     }
 
     @Override
